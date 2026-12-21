@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Walk With Me Admin</title>
+<style>
+  body{margin:0;font-family:system-ui,Segoe UI,Roboto,sans-serif;background:#f1f5f9;color:#1e293b}
+  header{background:#2563eb;color:#fff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center}
+  header h1{font-size:17px;margin:0}
+  main{max-width:900px;margin:0 auto;padding:14px}
+  .card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px;margin-bottom:14px}
+  h2{font-size:16px;margin:0 0 10px}
+  label{display:block;font-size:13px;color:#64748b;margin:10px 0 4px}
+  input,select,textarea{width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;font:inherit;font-size:14px;box-sizing:border-box}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  @media(max-width:600px){.row{grid-template-columns:1fr}}
+  .btn{border:0;background:#2563eb;color:#fff;padding:8px 14px;border-radius:8px;font-size:14px;cursor:pointer;margin:4px 4px 0 0}
+  .btn.ghost{background:#fff;color:#2563eb;border:1px solid #2563eb}
+  .btn.danger{background:#fff;color:#b91c1c;border:1px solid #b91c1c}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:8px 6px;border-bottom:1px solid #e2e8f0;vertical-align:top}
+  th{color:#64748b;font-size:12px;text-transform:uppercase}
+  .tag{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;font-weight:600;background:#e2e8f0}
+  .msg{font-size:13px;color:#166534;margin-top:8px;min-height:18px}
+  .err{color:#b91c1c}
+  .hide{display:none}
+  .muted{color:#64748b;font-size:13px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Walk With Me · Admin</h1>
+  <button class="btn ghost hide" id="signout" onclick="signOut()" style="background:#fff">Sign out</button>
+</header>
+<main>
+  <!-- LOGIN -->
+  <div class="card" id="loginBox">
+    <h2>Sign in</h2>
+    <p class="muted">Only the admin account can open this page.</p>
+    <label>Email</label><input id="email" type="email" autocomplete="username">
+    <label>Password</label><input id="password" type="password" autocomplete="current-password">
+    <button class="btn" onclick="signIn()">Sign in</button>
+    <div class="msg err" id="loginMsg"></div>
+  </div>
+
+  <!-- APP -->
+  <div id="app" class="hide">
+    <div class="card">
+      <h2>Stories</h2>
+      <table><thead><tr><th>Title</th><th>Who can read</th><th>Status</th><th>Views</th><th></th></tr></thead><tbody id="storyRows"></tbody></table>
+      <p class="muted" id="storyEmpty"></p>
+    </div>
+
+    <div class="card">
+      <h2>Add a story</h2>
+      <label>Title</label><input id="sTitle" placeholder="e.g. Jesus Calms the Storm">
+      <div class="row">
+        <div><label>Who can read it</label><select id="sAccess"><option value="free">Free</option><option value="journey">Journey Plan</option></select></div>
+        <div><label>Status</label><select id="sStatus"><option value="draft">Draft (hidden)</option><option value="published">Published (shows in app)</option></select></div>
+      </div>
+      <label>Memory verse</label><input id="sVerse" placeholder="Peace I leave with you. (John 14:27)">
+      <label>Story file (PDF from Canva)</label><input id="sFile" type="file" accept="application/pdf">
+      <button class="btn" id="saveStory" onclick="saveStory()">Save story</button>
+      <div class="msg" id="storyMsg"></div>
+    </div>
+
+    <div class="card">
+      <h2>Costs</h2>
+      <div class="row">
+        <div><label>Name</label><input id="cName" placeholder="e.g. VideoExpress AI"></div>
+        <div><label>Amount (US$)</label><input id="cAmt" type="number" step="0.01"></div>
+      </div>
+      <div class="row">
+        <div><label>Type</label><select id="cKind"><option value="monthly">Monthly</option><option value="one-time">One-time</option></select></div>
+        <div><label>Date paid</label><input id="cDate" placeholder="e.g. Dec 13"></div>
+      </div>
+      <button class="btn" onclick="addCost()">Add cost</button>
+      <table style="margin-top:10px"><thead><tr><th>Name</th><th>Amount</th><th>Type</th><th>Date</th><th></th></tr></thead><tbody id="costRows"></tbody></table>
+      <div class="msg" id="costMsg"></div>
+    </div>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+  const SUPABASE_URL = 'https://loadyzjjynrxtyuaohhg.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_pkECJYDmF_uW5xe630rnxQ_MSCSIwHy';
+  const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+  async function signIn(){
+    $('loginMsg').textContent = '';
+    const { error } = await sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value });
+    if (error) { $('loginMsg').textContent = 'Could not sign in. Check the email and password.'; return; }
+    show();
+  }
+  async function signOut(){ await sb.auth.signOut(); location.reload(); }
+
+  async function show(){
+    const { data } = await sb.auth.getSession();
+    if (!data.session) return;
+    $('loginBox').classList.add('hide'); $('app').classList.remove('hide'); $('signout').classList.remove('hide');
+    loadStories(); loadCosts();
+  }
+
+  async function loadStories(){
+    const { data, error } = await sb.from('stories').select('*').order('created_at', { ascending: false });
+    if (error) { $('storyEmpty').textContent = 'Could not load stories: ' + error.message; return; }
+    $('storyEmpty').textContent = data.length ? '' : 'No stories yet.';
+    $('storyRows').innerHTML = data.map(s => `<tr>
+      <td>${esc(s.title)}<br><span class="muted">${esc(s.verse)}</span></td>
+      <td><span class="tag">${esc(s.access)}</span></td>
+      <td>${esc(s.status)}</td><td>${s.views}</td>
+      <td>
+        <button class="btn ghost" onclick="toggleStatus('${s.id}','${s.status}')">${s.status === 'published' ? 'Unpublish' : 'Publish'}</button>
+        <button class="btn danger" onclick="deleteStory('${s.id}')">Delete</button>
+      </td></tr>`).join('');
+  }
+
+  async function saveStory(){
+    $('storyMsg').textContent = ''; $('storyMsg').classList.remove('err');
+    const title = $('sTitle').value.trim();
+    if (!title) { $('storyMsg').textContent = 'Please add a title.'; $('storyMsg').classList.add('err'); return; }
+    $('saveStory').disabled = true; $('storyMsg').textContent = 'Saving...';
+    let pdfPath = null;
+    const file = $('sFile').files[0];
+    if (file) {
+      pdfPath = Date.now() + '-' + file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+      const up = await sb.storage.from('story-files').upload(pdfPath, file, { contentType: 'application/pdf' });
+      if (up.error) { $('storyMsg').textContent = 'Upload failed: ' + up.error.message; $('storyMsg').classList.add('err'); $('saveStory').disabled = false; return; }
+    }
+    const { error } = await sb.from('stories').insert({
+      title, verse: $('sVerse').value.trim() || null, access: $('sAccess').value,
+      status: $('sStatus').value, pdf_path: pdfPath
+    });
+    $('saveStory').disabled = false;
+    if (error) { $('storyMsg').textContent = 'Could not save: ' + error.message; $('storyMsg').classList.add('err'); return; }
+    $('sTitle').value = ''; $('sVerse').value = ''; $('sFile').value = '';
+    $('storyMsg').textContent = 'Saved.';
+    loadStories();
+  }
+
+  async function toggleStatus(id, status){
+    const next = status === 'published' ? 'draft' : 'published';
+    const { error } = await sb.from('stories').update({ status: next }).eq('id', id);
+    if (error) alert('Could not change status: ' + error.message);
+    loadStories();
+  }
+
+  async function deleteStory(id){
+    if (!confirm('Delete this story for good? This cannot be undone.')) return;
+    const { error } = await sb.from('stories').delete().eq('id', id);
+    if (error) alert('Could not delete: ' + error.message);
+    loadStories();
+  }
+
+  async function loadCosts(){
+    const { data, error } = await sb.from('costs').select('*').order('created_at', { ascending: false });
+    if (error) { $('costMsg').textContent = 'Could not load costs: ' + error.message; return; }
+    $('costRows').innerHTML = data.map(c => `<tr>
+      <td>${esc(c.name)}</td><td>$${Number(c.amount).toFixed(2)}</td><td>${esc(c.kind)}</td><td>${esc(c.paid_on)}</td>
+      <td><button class="btn danger" onclick="deleteCost('${c.id}')">Delete</button></td></tr>`).join('');
+  }
+
+  async function addCost(){
+    const name = $('cName').value.trim();
+    if (!name) return;
+    const { error } = await sb.from('costs').insert({ name, amount: parseFloat($('cAmt').value) || 0, kind: $('cKind').value, paid_on: $('cDate').value.trim() || null });
+    if (error) { $('costMsg').textContent = 'Could not save: ' + error.message; $('costMsg').classList.add('err'); return; }
+    $('cName').value = ''; $('cAmt').value = ''; $('cDate').value = '';
+    $('costMsg').classList.remove('err'); $('costMsg').textContent = 'Saved.';
+    loadCosts();
+  }
+
+  async function deleteCost(id){
+    if (!confirm('Delete this cost?')) return;
+    const { error } = await sb.from('costs').delete().eq('id', id);
+    if (error) alert('Could not delete: ' + error.message);
+    loadCosts();
+  }
+
+  show();
+</script>
+</body>
+</html>
