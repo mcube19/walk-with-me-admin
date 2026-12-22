@@ -85,6 +85,8 @@
         <label>Memory verse</label><input id="storyVerse" placeholder="Peace I leave with you. (John 14:27)">
         <label>Story file (PDF from Canva)</label><input id="storyFile" type="file" accept="application/pdf">
         <div class="muted" id="storyFileNote"></div>
+        <label>Banner picture (landscape 16:9, optional)</label><input id="storyBanner" type="file" accept="image/png,image/jpeg,image/webp">
+        <div class="muted" id="storyBannerNote">Without one, the app shows the book's cover.</div>
         <button class="btn" onclick="saveItem('stories')" style="margin-top:10px">Save story</button>
         <button class="btn ghost hide" id="storyCancel" onclick="cancelEdit('stories')">Cancel edit</button>
         <div class="msg" id="storyMsg"></div>
@@ -271,6 +273,7 @@
     $(c.status).value = s.status;
     $(c.verse).value = s.verse || '';
     $(c.note).textContent = s[c.pathCol] ? 'Current file: ' + s[c.pathCol] + ' (choose a new one only to replace it)' : 'No file yet';
+    if (kind === 'stories' && s.banner_path) $('storyBannerNote').textContent = 'Has a banner picture (choose a new one only to replace it)';
     $(c.cancel).classList.remove('hide');
     showForm(kind);
   }
@@ -290,7 +293,7 @@
     const c = CFG[kind];
     editing[kind] = null;
     $(c.heading).textContent = 'Add a ' + c.noun;
-    $(c.title).value = ''; $(c.verse).value = ''; $(c.file).value = ''; $(c.note).textContent = '';
+    $(c.title).value = ''; $(c.verse).value = ''; $(c.file).value = ''; if (kind === 'stories') { $('storyBanner').value = ''; $('storyBannerNote').textContent = "Without one, the app shows the book's cover."; } $(c.note).textContent = '';
     $(c.access).value = c.defAccess; $(c.status).value = 'draft';
     if (kind === 'reels') { parentSeries = null; $('reelsEpisode').value = ''; setReelMode('standalone'); }
     $(c.cancel).classList.add('hide');
@@ -314,7 +317,15 @@
       if (up.error) return fail('Upload failed: ' + up.error.message);
       path = newPath;
     }
+    let banner = null;
+    const pic = kind === 'stories' ? $('storyBanner').files[0] : null;
+    if (pic) {
+      banner = Date.now() + '-banner-' + pic.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+      const up = await sb.storage.from(c.bucket).upload(banner, pic, { contentType: pic.type });
+      if (up.error) return fail('Upload failed: ' + up.error.message);
+    }
     const item = { title, verse: isSeries ? null : $(c.verse).value.trim() || null, access: $(c.access).value, status: $(c.status).value, [c.pathCol]: path };
+    if (banner) item.banner_path = banner;
     if (kind === 'reels') {
       item.kind = reelMode;
       if (reelMode === 'episode') {
@@ -354,7 +365,7 @@
     const s = find(kind, id);
     const extra = s.kind === 'series' ? ' Its episodes are deleted too.' : '';
     if (!confirm('Delete "' + s.title + '" for good?' + extra + ' This cannot be undone.')) return;
-    const files = [s, ...cache[kind].filter(e => e.parent_id === id)].map(x => x[c.pathCol]).filter(Boolean);
+    const files = [s, ...cache[kind].filter(e => e.parent_id === id)].flatMap(x => [x[c.pathCol], x.banner_path]).filter(Boolean);
     const { error } = await sb.from(c.table).delete().eq('id', id);
     if (error) alert('Could not delete: ' + error.message);
     else if (files.length) await sb.storage.from(c.bucket).remove(files);
