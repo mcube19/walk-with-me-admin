@@ -58,6 +58,13 @@
     <!-- STORIES & REELS (same layout) -->
     <section id="stories">
       <div class="card">
+        <h2>Story of the Week (free for everyone)</h2>
+        <p class="muted">The picked story shows at the top of Kids, and Free users can read it too.</p>
+        <select id="weekPick"></select>
+        <button class="btn" onclick="saveWeek()" style="margin-top:10px">Save</button>
+        <div class="msg" id="weekMsg"></div>
+      </div>
+      <div class="card">
         <h2>Kids Bible Stories</h2>
         <table><thead><tr><th>No.</th><th>Title</th><th>Who can read</th><th>Status</th><th>Views</th><th></th></tr></thead><tbody id="storyRows"></tbody></table>
         <p class="muted" id="storyEmpty"></p>
@@ -224,6 +231,10 @@
       return html;
     }).join('');
 
+    if (kind === 'stories') {
+      $('weekPick').innerHTML = '<option value="">None</option>' + data.filter(s => s.status === 'published')
+        .map(s => `<option value="${s.id}"${s.story_of_week ? ' selected' : ''}>${esc(s.title)}</option>`).join('');
+    }
     const gone = data.filter(s => s.status === 'archived');
     $(kind + 'LeavingEmpty').textContent = gone.length ? '' : 'Nothing archived.';
     $(kind + 'Leaving').innerHTML = gone.map(s => {
@@ -232,6 +243,17 @@
         <td>${esc(s.delete_on)}</td>
         <td>${button('Restore', 'restoreItem', kind, s.id)} ${button('Delete now', 'deleteItem', kind, s.id, 'danger')}</td></tr>`;
     }).join('');
+  }
+
+  async function saveWeek(){
+    const msg = $('weekMsg');
+    msg.classList.remove('err'); msg.textContent = 'Saving...';
+    const id = $('weekPick').value;
+    let res = await sb.from('stories').update({ story_of_week: false }).eq('story_of_week', true);
+    if (!res.error && id) res = await sb.from('stories').update({ story_of_week: true }).eq('id', id);
+    msg.textContent = res.error ? 'Could not save: ' + res.error.message : 'Saved.';
+    msg.classList.toggle('err', !!res.error);
+    loadItems('stories');
   }
 
   function showForm(kind){ $(CFG[kind].heading).scrollIntoView({ behavior: 'smooth' }); }
