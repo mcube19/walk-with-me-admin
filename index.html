@@ -91,6 +91,10 @@
           <div><label>Who can watch it</label><select id="reelsAccess"><option value="free_ad">Free (with a rewarded ad)</option><option value="journey">Journey Plan</option><option value="journey_plus">Journey Plus</option></select></div>
           <div><label>Status</label><select id="reelsStatus"><option value="draft">Draft (hidden)</option><option value="published">Published (shows in app)</option></select></div>
         </div>
+        <div class="row">
+          <div><label>Series (optional)</label><input id="reelsSeries" placeholder="e.g. The Long Night"></div>
+          <div><label>Episode number</label><input id="reelsEpisode" type="number" min="1"></div>
+        </div>
         <label>Memory verse (optional)</label><input id="reelsVerse">
         <label>Video file (MP4)</label><input id="reelsFile" type="file" accept="video/mp4">
         <div class="muted" id="reelsFileNote"></div>
@@ -166,7 +170,7 @@
     $(c.empty).textContent = data.length ? '' : 'Nothing here yet.';
     $(c.rows).innerHTML = data.map((s, i) => `<tr>
       <td>${i + 1}</td>
-      <td>${esc(s.title)}${s.verse ? '<br><span class="muted">' + esc(s.verse) + '</span>' : ''}</td>
+      <td>${esc(s.title)}${s.series ? '<br><span class="muted">' + esc(s.series) + ' · Episode ' + (s.episode || '?') + '</span>' : ''}${s.verse ? '<br><span class="muted">' + esc(s.verse) + '</span>' : ''}</td>
       <td><span class="tag">${esc(ACCESS[s.access] || s.access)}</span></td>
       <td>${esc(cap(s.status))}</td><td>${s.views}</td>
       <td class="actions">
@@ -186,6 +190,7 @@
     $(c.access).value = s.access;
     $(c.status).value = s.status;
     $(c.verse).value = s.verse || '';
+    if (kind === 'reels') { $('reelsSeries').value = s.series || ''; $('reelsEpisode').value = s.episode || ''; }
     $(c.file).value = '';
     $(c.note).textContent = s[c.pathCol] ? 'Current file: ' + s[c.pathCol] + ' (choose a new one only to replace it)' : 'No file yet';
     $(c.cancel).classList.remove('hide');
@@ -197,6 +202,7 @@
     editing[kind] = null;
     $(c.heading).textContent = 'Add a ' + c.noun;
     $(c.title).value = ''; $(c.verse).value = ''; $(c.file).value = ''; $(c.note).textContent = '';
+    if (kind === 'reels') { $('reelsSeries').value = ''; $('reelsEpisode').value = ''; }
     $(c.access).value = c.defAccess; $(c.status).value = 'draft';
     $(c.cancel).classList.add('hide');
     $(c.msg).textContent = '';
@@ -218,6 +224,7 @@
       path = newPath;
     }
     const row = { title, verse: $(c.verse).value.trim() || null, access: $(c.access).value, status: $(c.status).value, [c.pathCol]: path };
+    if (kind === 'reels') { row.series = $('reelsSeries').value.trim() || null; row.episode = parseInt($('reelsEpisode').value, 10) || null; }
     const res = editing[kind]
       ? await sb.from(c.table).update(row).eq('id', editing[kind].id)
       : await sb.from(c.table).insert(row);
