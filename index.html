@@ -9,14 +9,17 @@
   body{margin:0;font-family:system-ui,Segoe UI,Roboto,sans-serif;background:#f1f5f9;color:#1e293b}
   header{background:#2563eb;color:#fff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center}
   header h1{font-size:17px;margin:0}
-  main{max-width:900px;margin:0 auto;padding:14px}
+  nav{display:flex;gap:4px;background:#fff;border-bottom:1px solid #e2e8f0;padding:0 12px}
+  nav button{border:0;background:none;padding:12px 10px;font-size:14px;color:#64748b;cursor:pointer;border-bottom:3px solid transparent}
+  nav button.on{color:#2563eb;border-bottom-color:#2563eb;font-weight:600}
+  main{max-width:960px;margin:0 auto;padding:14px}
   .card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px;margin-bottom:14px}
   h2{font-size:16px;margin:0 0 10px}
   label{display:block;font-size:13px;color:#64748b;margin:10px 0 4px}
-  input,select,textarea{width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;font:inherit;font-size:14px;box-sizing:border-box}
+  input,select{width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;font:inherit;font-size:14px;box-sizing:border-box}
   .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   @media(max-width:600px){.row{grid-template-columns:1fr}}
-  .btn{border:0;background:#2563eb;color:#fff;padding:8px 14px;border-radius:8px;font-size:14px;cursor:pointer;margin:4px 4px 0 0}
+  .btn{border:0;background:#2563eb;color:#fff;padding:7px 12px;border-radius:8px;font-size:13px;cursor:pointer;margin:2px 3px 2px 0}
   .btn.ghost{background:#fff;color:#2563eb;border:1px solid #2563eb}
   .btn.danger{background:#fff;color:#b91c1c;border:1px solid #b91c1c}
   table{width:100%;border-collapse:collapse;font-size:14px}
@@ -27,6 +30,7 @@
   .err{color:#b91c1c}
   .hide{display:none}
   .muted{color:#64748b;font-size:13px}
+  .actions{white-space:nowrap}
 </style>
 </head>
 <body>
@@ -35,61 +39,104 @@
   <button class="btn ghost hide" id="signout" onclick="signOut()" style="background:#fff">Sign out</button>
 </header>
 <main>
-  <!-- LOGIN -->
   <div class="card" id="loginBox">
     <h2>Sign in</h2>
     <p class="muted">Only the admin account can open this page.</p>
     <label>Email</label><input id="email" type="email" autocomplete="username">
     <label>Password</label><input id="password" type="password" autocomplete="current-password">
-    <button class="btn" onclick="signIn()">Sign in</button>
+    <button class="btn" onclick="signIn()" style="margin-top:10px">Sign in</button>
     <div class="msg err" id="loginMsg"></div>
   </div>
 
-  <!-- APP -->
   <div id="app" class="hide">
-    <div class="card">
-      <h2>Stories</h2>
-      <table><thead><tr><th>Title</th><th>Who can read</th><th>Status</th><th>Views</th><th></th></tr></thead><tbody id="storyRows"></tbody></table>
-      <p class="muted" id="storyEmpty"></p>
-    </div>
+    <nav>
+      <button class="on" data-tab="stories">Stories</button>
+      <button data-tab="reels">Reels</button>
+      <button data-tab="costs">Costs</button>
+    </nav>
 
-    <div class="card">
-      <h2>Add a story</h2>
-      <label>Title</label><input id="sTitle" placeholder="e.g. Jesus Calms the Storm">
-      <div class="row">
-        <div><label>Who can read it</label><select id="sAccess"><option value="free">Free</option><option value="journey">Journey Plan</option></select></div>
-        <div><label>Status</label><select id="sStatus"><option value="draft">Draft (hidden)</option><option value="published">Published (shows in app)</option></select></div>
+    <!-- STORIES & REELS (same layout) -->
+    <section id="stories">
+      <div class="card">
+        <h2>Kids Bible Stories</h2>
+        <table><thead><tr><th>No.</th><th>Title</th><th>Who can read</th><th>Status</th><th>Views</th><th></th></tr></thead><tbody id="storyRows"></tbody></table>
+        <p class="muted" id="storyEmpty"></p>
       </div>
-      <label>Memory verse</label><input id="sVerse" placeholder="Peace I leave with you. (John 14:27)">
-      <label>Story file (PDF from Canva)</label><input id="sFile" type="file" accept="application/pdf">
-      <button class="btn" id="saveStory" onclick="saveStory()">Save story</button>
-      <div class="msg" id="storyMsg"></div>
-    </div>
+      <div class="card">
+        <h2 id="storyFormTitle">Add a story</h2>
+        <label>Title</label><input id="storyTitle">
+        <div class="row">
+          <div><label>Who can read it</label><select id="storyAccess"><option value="free">Free</option><option value="journey">Journey Plan</option></select></div>
+          <div><label>Status</label><select id="storyStatus"><option value="draft">Draft (hidden)</option><option value="published">Published (shows in app)</option></select></div>
+        </div>
+        <label>Memory verse</label><input id="storyVerse" placeholder="Peace I leave with you. (John 14:27)">
+        <label>Story file (PDF from Canva)</label><input id="storyFile" type="file" accept="application/pdf">
+        <div class="muted" id="storyFileNote"></div>
+        <button class="btn" onclick="saveItem('stories')" style="margin-top:10px">Save story</button>
+        <button class="btn ghost hide" id="storyCancel" onclick="cancelEdit('stories')">Cancel edit</button>
+        <div class="msg" id="storyMsg"></div>
+      </div>
+    </section>
 
-    <div class="card">
-      <h2>Costs</h2>
-      <div class="row">
-        <div><label>Name</label><input id="cName" placeholder="e.g. VideoExpress AI"></div>
-        <div><label>Amount (US$)</label><input id="cAmt" type="number" step="0.01"></div>
+    <section id="reels" class="hide">
+      <div class="card">
+        <h2>Reels</h2>
+        <table><thead><tr><th>No.</th><th>Title</th><th>Who can watch</th><th>Status</th><th>Views</th><th></th></tr></thead><tbody id="reelsRows"></tbody></table>
+        <p class="muted" id="reelsEmpty"></p>
       </div>
-      <div class="row">
-        <div><label>Type</label><select id="cKind"><option value="monthly">Monthly</option><option value="one-time">One-time</option></select></div>
-        <div><label>Date paid</label><input id="cDate" placeholder="e.g. Dec 13"></div>
+      <div class="card">
+        <h2 id="reelsFormTitle">Add a reel</h2>
+        <label>Title</label><input id="reelsTitle">
+        <div class="row">
+          <div><label>Who can watch it</label><select id="reelsAccess"><option value="free_ad">Free (with a rewarded ad)</option><option value="journey">Journey Plan</option><option value="journey_plus">Journey Plus</option></select></div>
+          <div><label>Status</label><select id="reelsStatus"><option value="draft">Draft (hidden)</option><option value="published">Published (shows in app)</option></select></div>
+        </div>
+        <label>Memory verse (optional)</label><input id="reelsVerse">
+        <label>Video file (MP4)</label><input id="reelsFile" type="file" accept="video/mp4">
+        <div class="muted" id="reelsFileNote"></div>
+        <button class="btn" onclick="saveItem('reels')" style="margin-top:10px">Save reel</button>
+        <button class="btn ghost hide" id="reelsCancel" onclick="cancelEdit('reels')">Cancel edit</button>
+        <div class="msg" id="reelsMsg"></div>
       </div>
-      <button class="btn" onclick="addCost()">Add cost</button>
-      <table style="margin-top:10px"><thead><tr><th>Name</th><th>Amount</th><th>Type</th><th>Date</th><th></th></tr></thead><tbody id="costRows"></tbody></table>
-      <div class="msg" id="costMsg"></div>
-    </div>
+    </section>
+
+    <!-- COSTS -->
+    <section id="costs" class="hide">
+      <div class="card">
+        <h2>Costs</h2>
+        <table><thead><tr><th>Name</th><th>Amount</th><th>Type</th><th>Date paid</th><th>Needed per month (2-month payback)</th><th></th></tr></thead><tbody id="costRows"></tbody></table>
+      </div>
+      <div class="card">
+        <h2 id="costFormTitle">Add a cost</h2>
+        <div class="row">
+          <div><label>Name</label><input id="cName" placeholder="e.g. VideoExpress AI"></div>
+          <div><label>Amount (US$)</label><input id="cAmt" type="number" step="0.01"></div>
+        </div>
+        <div class="row">
+          <div><label>Type</label><select id="cKind"><option value="monthly">Monthly</option><option value="one-time">One-time</option></select></div>
+          <div><label>Date paid</label><input id="cDate" type="date"></div>
+        </div>
+        <button class="btn" onclick="saveCost()" style="margin-top:10px">Save cost</button>
+        <button class="btn ghost hide" id="costCancel" onclick="resetCostForm()">Cancel edit</button>
+        <div class="msg" id="costMsg"></div>
+      </div>
+    </section>
   </div>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-  const SUPABASE_URL = 'https://loadyzjjynrxtyuaohhg.supabase.co';
-  const SUPABASE_KEY = 'sb_publishable_pkECJYDmF_uW5xe630rnxQ_MSCSIwHy';
-  const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  const sb = supabase.createClient('https://loadyzjjynrxtyuaohhg.supabase.co', 'sb_publishable_pkECJYDmF_uW5xe630rnxQ_MSCSIwHy');
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : '';
+  const ACCESS = {free:'Free', journey:'Journey Plan', free_ad:'Free (rewarded ad)', journey_plus:'Journey Plus'};
+  const CFG = {
+    stories: { table:'stories', bucket:'story-files', pathCol:'pdf_path', rows:'storyRows', empty:'storyEmpty', title:'storyTitle', access:'storyAccess', status:'storyStatus', verse:'storyVerse', file:'storyFile', note:'storyFileNote', msg:'storyMsg', heading:'storyFormTitle', cancel:'storyCancel', noun:'story', accept:'application/pdf', ext:'.pdf', defAccess:'free' },
+    reels:   { table:'reels', bucket:'story-files', pathCol:'video_path', rows:'reelsRows', empty:'reelsEmpty', title:'reelsTitle', access:'reelsAccess', status:'reelsStatus', verse:'reelsVerse', file:'reelsFile', note:'reelsFileNote', msg:'reelsMsg', heading:'reelsFormTitle', cancel:'reelsCancel', noun:'reel', accept:'video/mp4', ext:'.mp4', defAccess:'free_ad' }
+  };
+  let editing = { stories:null, reels:null, costs:null };
+  let cache = { stories:[], reels:[], costs:[] };
 
   async function signIn(){
     $('loginMsg').textContent = '';
@@ -103,75 +150,139 @@
     const { data } = await sb.auth.getSession();
     if (!data.session) return;
     $('loginBox').classList.add('hide'); $('app').classList.remove('hide'); $('signout').classList.remove('hide');
-    loadStories(); loadCosts();
+    loadItems('stories'); loadItems('reels'); loadCosts();
   }
 
-  async function loadStories(){
-    const { data, error } = await sb.from('stories').select('*').order('created_at', { ascending: false });
-    if (error) { $('storyEmpty').textContent = 'Could not load stories: ' + error.message; return; }
-    $('storyEmpty').textContent = data.length ? '' : 'No stories yet.';
-    $('storyRows').innerHTML = data.map(s => `<tr>
-      <td>${esc(s.title)}<br><span class="muted">${esc(s.verse)}</span></td>
-      <td><span class="tag">${esc(s.access)}</span></td>
-      <td>${esc(s.status)}</td><td>${s.views}</td>
-      <td>
-        <button class="btn ghost" onclick="toggleStatus('${s.id}','${s.status}')">${s.status === 'published' ? 'Unpublish' : 'Publish'}</button>
-        <button class="btn danger" onclick="deleteStory('${s.id}')">Delete</button>
+  document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+    document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+    ['stories','reels','costs'].forEach(s => $(s).classList.toggle('hide', s !== b.dataset.tab));
+  });
+
+  async function loadItems(kind){
+    const c = CFG[kind];
+    const { data, error } = await sb.from(c.table).select('*').order('created_at', { ascending: false });
+    if (error) { $(c.empty).textContent = 'Could not load: ' + error.message; return; }
+    cache[kind] = data;
+    $(c.empty).textContent = data.length ? '' : 'Nothing here yet.';
+    $(c.rows).innerHTML = data.map((s, i) => `<tr>
+      <td>${i + 1}</td>
+      <td>${esc(s.title)}${s.verse ? '<br><span class="muted">' + esc(s.verse) + '</span>' : ''}</td>
+      <td><span class="tag">${esc(ACCESS[s.access] || s.access)}</span></td>
+      <td>${esc(cap(s.status))}</td><td>${s.views}</td>
+      <td class="actions">
+        <button class="btn ghost" onclick="editItem('${kind}','${s.id}')">Edit</button>
+        <button class="btn ghost" onclick="toggleStatus('${kind}','${s.id}','${s.status}')">${s.status === 'published' ? 'Unpublish' : 'Publish'}</button>
+        <button class="btn danger" onclick="deleteItem('${kind}','${s.id}')">Delete</button>
       </td></tr>`).join('');
   }
 
-  async function saveStory(){
-    $('storyMsg').textContent = ''; $('storyMsg').classList.remove('err');
-    const title = $('sTitle').value.trim();
-    if (!title) { $('storyMsg').textContent = 'Please add a title.'; $('storyMsg').classList.add('err'); return; }
-    $('saveStory').disabled = true; $('storyMsg').textContent = 'Saving...';
-    let pdfPath = null;
-    const file = $('sFile').files[0];
+  function editItem(kind, id){
+    const c = CFG[kind];
+    const s = cache[kind].find(x => x.id === id);
+    if (!s) return;
+    editing[kind] = s;
+    $(c.heading).textContent = 'Edit ' + c.noun;
+    $(c.title).value = s.title;
+    $(c.access).value = s.access;
+    $(c.status).value = s.status;
+    $(c.verse).value = s.verse || '';
+    $(c.file).value = '';
+    $(c.note).textContent = s[c.pathCol] ? 'Current file: ' + s[c.pathCol] + ' (choose a new one only to replace it)' : 'No file yet';
+    $(c.cancel).classList.remove('hide');
+    $(kind).scrollIntoView({ behavior: 'smooth' });
+  }
+
+  function cancelEdit(kind){
+    const c = CFG[kind];
+    editing[kind] = null;
+    $(c.heading).textContent = 'Add a ' + c.noun;
+    $(c.title).value = ''; $(c.verse).value = ''; $(c.file).value = ''; $(c.note).textContent = '';
+    $(c.access).value = c.defAccess; $(c.status).value = 'draft';
+    $(c.cancel).classList.add('hide');
+    $(c.msg).textContent = '';
+  }
+
+  async function saveItem(kind){
+    const c = CFG[kind];
+    const msg = $(c.msg);
+    msg.classList.remove('err'); msg.textContent = '';
+    const title = $(c.title).value.trim();
+    if (!title) { msg.textContent = 'Please add a title.'; msg.classList.add('err'); return; }
+    msg.textContent = 'Saving...';
+    let path = editing[kind] ? editing[kind][c.pathCol] : null;
+    const file = $(c.file).files[0];
     if (file) {
-      pdfPath = Date.now() + '-' + file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-      const up = await sb.storage.from('story-files').upload(pdfPath, file, { contentType: 'application/pdf' });
-      if (up.error) { $('storyMsg').textContent = 'Upload failed: ' + up.error.message; $('storyMsg').classList.add('err'); $('saveStory').disabled = false; return; }
+      const newPath = Date.now() + '-' + file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+      const up = await sb.storage.from(c.bucket).upload(newPath, file, { contentType: c.accept });
+      if (up.error) { msg.textContent = 'Upload failed: ' + up.error.message; msg.classList.add('err'); return; }
+      path = newPath;
     }
-    const { error } = await sb.from('stories').insert({
-      title, verse: $('sVerse').value.trim() || null, access: $('sAccess').value,
-      status: $('sStatus').value, pdf_path: pdfPath
-    });
-    $('saveStory').disabled = false;
-    if (error) { $('storyMsg').textContent = 'Could not save: ' + error.message; $('storyMsg').classList.add('err'); return; }
-    $('sTitle').value = ''; $('sVerse').value = ''; $('sFile').value = '';
-    $('storyMsg').textContent = 'Saved.';
-    loadStories();
+    const row = { title, verse: $(c.verse).value.trim() || null, access: $(c.access).value, status: $(c.status).value, [c.pathCol]: path };
+    const res = editing[kind]
+      ? await sb.from(c.table).update(row).eq('id', editing[kind].id)
+      : await sb.from(c.table).insert(row);
+    if (res.error) { msg.textContent = 'Could not save: ' + res.error.message; msg.classList.add('err'); return; }
+    msg.textContent = 'Saved.';
+    cancelEdit(kind);
+    msg.textContent = 'Saved.';
+    loadItems(kind);
   }
 
-  async function toggleStatus(id, status){
+  async function toggleStatus(kind, id, status){
     const next = status === 'published' ? 'draft' : 'published';
-    const { error } = await sb.from('stories').update({ status: next }).eq('id', id);
+    const { error } = await sb.from(CFG[kind].table).update({ status: next }).eq('id', id);
     if (error) alert('Could not change status: ' + error.message);
-    loadStories();
+    loadItems(kind);
   }
 
-  async function deleteStory(id){
-    if (!confirm('Delete this story for good? This cannot be undone.')) return;
-    const { error } = await sb.from('stories').delete().eq('id', id);
+  async function deleteItem(kind, id){
+    if (!confirm('Delete this for good? This cannot be undone.')) return;
+    const { error } = await sb.from(CFG[kind].table).delete().eq('id', id);
     if (error) alert('Could not delete: ' + error.message);
-    loadStories();
+    loadItems(kind);
   }
 
   async function loadCosts(){
     const { data, error } = await sb.from('costs').select('*').order('created_at', { ascending: false });
-    if (error) { $('costMsg').textContent = 'Could not load costs: ' + error.message; return; }
+    if (error) { $('costMsg').textContent = 'Could not load: ' + error.message; return; }
+    cache.costs = data;
     $('costRows').innerHTML = data.map(c => `<tr>
-      <td>${esc(c.name)}</td><td>$${Number(c.amount).toFixed(2)}</td><td>${esc(c.kind)}</td><td>${esc(c.paid_on)}</td>
-      <td><button class="btn danger" onclick="deleteCost('${c.id}')">Delete</button></td></tr>`).join('');
+      <td>${esc(c.name)}</td><td>$${Number(c.amount).toFixed(2)}</td>
+      <td>${esc(cap(c.kind))}</td><td>${esc(c.paid_on)}</td>
+      <td>${c.kind === 'one-time' ? '$' + (Number(c.amount) / 2).toFixed(2) + ' a month' : '—'}</td>
+      <td class="actions">
+        <button class="btn ghost" onclick="editCost('${c.id}')">Edit</button>
+        <button class="btn danger" onclick="deleteCost('${c.id}')">Delete</button>
+      </td></tr>`).join('');
   }
 
-  async function addCost(){
+  function editCost(id){
+    const c = cache.costs.find(x => x.id === id);
+    if (!c) return;
+    editing.costs = c;
+    $('costFormTitle').textContent = 'Edit cost';
+    $('cName').value = c.name; $('cAmt').value = c.amount; $('cKind').value = c.kind;
+    $('cDate').value = c.paid_on || '';
+    $('costCancel').classList.remove('hide');
+  }
+
+  function resetCostForm(){
+    editing.costs = null;
+    $('costFormTitle').textContent = 'Add a cost';
+    $('cName').value = ''; $('cAmt').value = ''; $('cDate').value = ''; $('cKind').value = 'monthly';
+    $('costCancel').classList.add('hide');
+  }
+
+  async function saveCost(){
     const name = $('cName').value.trim();
-    if (!name) return;
-    const { error } = await sb.from('costs').insert({ name, amount: parseFloat($('cAmt').value) || 0, kind: $('cKind').value, paid_on: $('cDate').value.trim() || null });
-    if (error) { $('costMsg').textContent = 'Could not save: ' + error.message; $('costMsg').classList.add('err'); return; }
-    $('cName').value = ''; $('cAmt').value = ''; $('cDate').value = '';
+    if (!name) { $('costMsg').textContent = 'Please add a name.'; $('costMsg').classList.add('err'); return; }
+    const row = { name, amount: parseFloat($('cAmt').value) || 0, kind: $('cKind').value, paid_on: $('cDate').value || null };
+    const res = editing.costs
+      ? await sb.from('costs').update(row).eq('id', editing.costs.id)
+      : await sb.from('costs').insert(row);
+    if (res.error) { $('costMsg').textContent = 'Could not save: ' + res.error.message; $('costMsg').classList.add('err'); return; }
     $('costMsg').classList.remove('err'); $('costMsg').textContent = 'Saved.';
+    resetCostForm();
     loadCosts();
   }
 
