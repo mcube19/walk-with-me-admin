@@ -63,6 +63,12 @@
         <p class="muted" id="storyEmpty"></p>
       </div>
       <div class="card">
+        <h2>Leaving soon (archived)</h2>
+        <label>Delete archived stories after (weeks)</label><input id="storiesWeeks" type="number" min="1" value="2" style="width:120px" onchange="localStorage.setItem('storiesWeeks', this.value)">
+        <table><thead><tr><th>Title</th><th>Delete date</th><th></th></tr></thead><tbody id="storiesLeaving"></tbody></table>
+        <p class="muted" id="storiesLeavingEmpty"></p>
+      </div>
+      <div class="card">
         <h2 id="storyFormTitle">Add a story</h2>
         <label>Title</label><input id="storyTitle">
         <div class="row">
@@ -85,19 +91,27 @@
         <p class="muted" id="reelsEmpty"></p>
       </div>
       <div class="card">
+        <h2>Leaving soon (archived)</h2>
+        <label>Delete archived reels after (weeks)</label><input id="reelsWeeks" type="number" min="1" value="2" style="width:120px" onchange="localStorage.setItem('reelsWeeks', this.value)">
+        <table><thead><tr><th>Title</th><th>Delete date</th><th></th></tr></thead><tbody id="reelsLeaving"></tbody></table>
+        <p class="muted" id="reelsLeavingEmpty"></p>
+      </div>
+      <div class="card">
         <h2 id="reelsFormTitle">Add a reel</h2>
+        <div id="reelsTypeBox">
+          <label>Type</label><select id="reelsType" onchange="setReelMode(this.value)"><option value="standalone">Standalone reel</option><option value="series">Series (add episodes after saving)</option></select>
+        </div>
         <label>Title</label><input id="reelsTitle">
+        <div id="reelsEpisodeBox" class="hide"><label>Episode number</label><input id="reelsEpisode" type="number" min="1"></div>
         <div class="row">
-          <div><label>Who can watch it</label><select id="reelsAccess"><option value="free_ad">Free (with a rewarded ad)</option><option value="journey_plus">Journey Plus</option></select></div>
+          <div id="reelsAccessBox"><label>Who can watch it</label><select id="reelsAccess"><option value="free_ad">Free (with a rewarded ad)</option><option value="journey_plus">Journey Plus</option></select></div>
           <div><label>Status</label><select id="reelsStatus"><option value="draft">Draft (hidden)</option><option value="published">Published (shows in app)</option></select></div>
         </div>
-        <div class="row">
-          <div><label>Series (optional)</label><input id="reelsSeries" placeholder="e.g. The Long Night"></div>
-          <div><label>Episode number</label><input id="reelsEpisode" type="number" min="1"></div>
+        <div id="reelsVideoBox">
+          <label>Memory verse (optional)</label><input id="reelsVerse">
+          <label>Video file (MP4)</label><input id="reelsFile" type="file" accept="video/mp4">
+          <div class="muted" id="reelsFileNote"></div>
         </div>
-        <label>Memory verse (optional)</label><input id="reelsVerse">
-        <label>Video file (MP4)</label><input id="reelsFile" type="file" accept="video/mp4">
-        <div class="muted" id="reelsFileNote"></div>
         <button class="btn" onclick="saveItem('reels')" style="margin-top:10px">Save reel</button>
         <button class="btn ghost hide" id="reelsCancel" onclick="cancelEdit('reels')">Cancel edit</button>
         <div class="msg" id="reelsMsg"></div>
@@ -154,6 +168,7 @@
     const { data } = await sb.auth.getSession();
     if (!data.session) return;
     $('loginBox').classList.add('hide'); $('app').classList.remove('hide'); $('signout').classList.remove('hide');
+    ['stories','reels'].forEach(k => { $(k + 'Weeks').value = localStorage.getItem(k + 'Weeks') || 2; });
     loadItems('stories'); loadItems('reels'); loadCosts();
   }
 
@@ -162,39 +177,91 @@
     ['stories','reels','costs'].forEach(s => $(s).classList.toggle('hide', s !== b.dataset.tab));
   });
 
+  let reelMode = 'standalone';
+  let parentSeries = null;
+
+  function setReelMode(mode){
+    reelMode = mode;
+    $('reelsType').value = mode === 'series' ? 'series' : 'standalone';
+    $('reelsTypeBox').classList.toggle('hide', mode === 'episode' || !!editing.reels);
+    $('reelsEpisodeBox').classList.toggle('hide', mode !== 'episode');
+    $('reelsAccessBox').classList.toggle('hide', mode === 'series');
+    $('reelsVideoBox').classList.toggle('hide', mode === 'series');
+  }
+
+  const dateAfterWeeks = w => { const d = new Date(); d.setDate(d.getDate() + w * 7); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+  const find = (kind, id) => cache[kind].find(x => x.id === id);
+  const button = (label, fn, kind, id, cls = 'ghost') => `<button class="btn ${cls}" onclick="${fn}('${kind}','${id}')">${label}</button>`;
+
+  function row(kind, no, s, name){
+    const series = s.kind === 'series';
+    const views = series ? cache[kind].filter(e => e.parent_id === s.id).reduce((n, e) => n + e.views, 0) : s.views;
+    return `<tr><td>${no}</td>
+      <td>${name}${s.verse ? '<br><span class="muted">' + esc(s.verse) + '</span>' : ''}</td>
+      <td><span class="tag">${series ? 'Series' : esc(ACCESS[s.access] || s.access)}</span></td>
+      <td>${esc(cap(s.status))}</td><td>${views}</td>
+      <td>${button('Edit', 'editItem', kind, s.id)}
+        ${button(s.status === 'published' ? 'Unpublish' : 'Publish', 'toggleStatus', kind, s.id)}
+        ${s.status === 'published' ? button('Archive', 'archiveItem', kind, s.id) : ''}
+        ${button('Delete', 'deleteItem', kind, s.id, 'danger')}</td></tr>`;
+  }
+
   async function loadItems(kind){
     const c = CFG[kind];
     const { data, error } = await sb.from(c.table).select('*').order('created_at', { ascending: false });
     if (error) { $(c.empty).textContent = 'Could not load: ' + error.message; return; }
     cache[kind] = data;
-    $(c.empty).textContent = data.length ? '' : 'Nothing here yet.';
-    $(c.rows).innerHTML = data.map((s, i) => `<tr>
-      <td>${i + 1}</td>
-      <td>${esc(s.title)}${s.series ? '<br><span class="muted">' + esc(s.series) + ' · Episode ' + (s.episode || '?') + '</span>' : ''}${s.verse ? '<br><span class="muted">' + esc(s.verse) + '</span>' : ''}</td>
-      <td><span class="tag">${esc(ACCESS[s.access] || s.access)}</span></td>
-      <td>${esc(cap(s.status))}</td><td>${s.views}</td>
-      <td class="actions">
-        <button class="btn ghost" onclick="editItem('${kind}','${s.id}')">Edit</button>
-        <button class="btn ghost" onclick="toggleStatus('${kind}','${s.id}','${s.status}')">${s.status === 'published' ? 'Unpublish' : 'Publish'}</button>
-        <button class="btn danger" onclick="deleteItem('${kind}','${s.id}')">Delete</button>
-      </td></tr>`).join('');
+    const top = data.filter(s => s.status !== 'archived' && !s.parent_id);
+    $(c.empty).textContent = top.length ? '' : 'Nothing here yet.';
+    $(c.rows).innerHTML = top.map((s, i) => {
+      let html = row(kind, i + 1, s, esc(s.title));
+      if (s.kind === 'series') {
+        html += data.filter(e => e.parent_id === s.id && e.status !== 'archived')
+          .sort((x, y) => (x.episode || 0) - (y.episode || 0))
+          .map(e => row(kind, '', e, '&nbsp;&nbsp;↳ Episode ' + esc(e.episode || '?') + ': ' + esc(e.title))).join('');
+        html += `<tr><td></td><td colspan="5">&nbsp;&nbsp;<button class="btn" onclick="addEpisode('${s.id}')">+ Add episode</button></td></tr>`;
+      }
+      return html;
+    }).join('');
+
+    const gone = data.filter(s => s.status === 'archived');
+    $(kind + 'LeavingEmpty').textContent = gone.length ? '' : 'Nothing archived.';
+    $(kind + 'Leaving').innerHTML = gone.map(s => {
+      const parent = s.parent_id ? find(kind, s.parent_id) : null;
+      return `<tr><td>${parent ? esc(parent.title) + ' · Episode ' + esc(s.episode || '?') + ': ' : ''}${esc(s.title)}</td>
+        <td>${esc(s.delete_on)}</td>
+        <td>${button('Restore', 'restoreItem', kind, s.id)} ${button('Delete now', 'deleteItem', kind, s.id, 'danger')}</td></tr>`;
+    }).join('');
   }
+
+  function showForm(kind){ $(CFG[kind].heading).scrollIntoView({ behavior: 'smooth' }); }
 
   function editItem(kind, id){
     const c = CFG[kind];
-    const s = cache[kind].find(x => x.id === id);
+    const s = find(kind, id);
     if (!s) return;
+    cancelEdit(kind);
     editing[kind] = s;
-    $(c.heading).textContent = 'Edit ' + c.noun;
+    if (kind === 'reels') { setReelMode(s.kind); $('reelsEpisode').value = s.episode || ''; }
+    $(c.heading).textContent = 'Edit ' + (s.kind === 'series' ? 'series' : s.kind === 'episode' ? 'episode' : c.noun);
     $(c.title).value = s.title;
     $(c.access).value = s.access;
     $(c.status).value = s.status;
     $(c.verse).value = s.verse || '';
-    if (kind === 'reels') { $('reelsSeries').value = s.series || ''; $('reelsEpisode').value = s.episode || ''; }
-    $(c.file).value = '';
     $(c.note).textContent = s[c.pathCol] ? 'Current file: ' + s[c.pathCol] + ' (choose a new one only to replace it)' : 'No file yet';
     $(c.cancel).classList.remove('hide');
-    $(kind).scrollIntoView({ behavior: 'smooth' });
+    showForm(kind);
+  }
+
+  function addEpisode(id){
+    cancelEdit('reels');
+    parentSeries = find('reels', id);
+    if (!parentSeries) return;
+    setReelMode('episode');
+    $('reelsEpisode').value = Math.max(0, ...cache.reels.filter(e => e.parent_id === id).map(e => e.episode || 0)) + 1;
+    $('reelsFormTitle').textContent = 'Add an episode to "' + parentSeries.title + '"';
+    $('reelsCancel').classList.remove('hide');
+    showForm('reels');
   }
 
   function cancelEdit(kind){
@@ -202,8 +269,8 @@
     editing[kind] = null;
     $(c.heading).textContent = 'Add a ' + c.noun;
     $(c.title).value = ''; $(c.verse).value = ''; $(c.file).value = ''; $(c.note).textContent = '';
-    if (kind === 'reels') { $('reelsSeries').value = ''; $('reelsEpisode').value = ''; }
     $(c.access).value = c.defAccess; $(c.status).value = 'draft';
+    if (kind === 'reels') { parentSeries = null; $('reelsEpisode').value = ''; setReelMode('standalone'); }
     $(c.cancel).classList.add('hide');
     $(c.msg).textContent = '';
   }
@@ -212,40 +279,63 @@
     const c = CFG[kind];
     const msg = $(c.msg);
     msg.classList.remove('err'); msg.textContent = '';
+    const fail = text => { msg.textContent = text; msg.classList.add('err'); };
     const title = $(c.title).value.trim();
-    if (!title) { msg.textContent = 'Please add a title.'; msg.classList.add('err'); return; }
+    if (!title) return fail('Please add a title.');
+    const isSeries = kind === 'reels' && reelMode === 'series';
     msg.textContent = 'Saving...';
     let path = editing[kind] ? editing[kind][c.pathCol] : null;
-    const file = $(c.file).files[0];
+    const file = isSeries ? null : $(c.file).files[0];
     if (file) {
       const newPath = Date.now() + '-' + file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
       const up = await sb.storage.from(c.bucket).upload(newPath, file, { contentType: c.accept });
-      if (up.error) { msg.textContent = 'Upload failed: ' + up.error.message; msg.classList.add('err'); return; }
+      if (up.error) return fail('Upload failed: ' + up.error.message);
       path = newPath;
     }
-    const row = { title, verse: $(c.verse).value.trim() || null, access: $(c.access).value, status: $(c.status).value, [c.pathCol]: path };
-    if (kind === 'reels') { row.series = $('reelsSeries').value.trim() || null; row.episode = parseInt($('reelsEpisode').value, 10) || null; }
+    const item = { title, verse: isSeries ? null : $(c.verse).value.trim() || null, access: $(c.access).value, status: $(c.status).value, [c.pathCol]: path };
+    if (kind === 'reels') {
+      item.kind = reelMode;
+      if (reelMode === 'episode') {
+        item.parent_id = editing.reels ? editing.reels.parent_id : parentSeries.id;
+        item.episode = parseInt($('reelsEpisode').value, 10) || null;
+      }
+    }
     const res = editing[kind]
-      ? await sb.from(c.table).update(row).eq('id', editing[kind].id)
-      : await sb.from(c.table).insert(row);
-    if (res.error) { msg.textContent = 'Could not save: ' + res.error.message; msg.classList.add('err'); return; }
-    msg.textContent = 'Saved.';
+      ? await sb.from(c.table).update(item).eq('id', editing[kind].id)
+      : await sb.from(c.table).insert(item);
+    if (res.error) return fail('Could not save: ' + res.error.message);
     cancelEdit(kind);
-    msg.textContent = 'Saved.';
+    msg.textContent = isSeries ? 'Saved. Now click "+ Add episode" under it.' : 'Saved.';
     loadItems(kind);
   }
 
-  async function toggleStatus(kind, id, status){
-    const next = status === 'published' ? 'draft' : 'published';
-    const { error } = await sb.from(CFG[kind].table).update({ status: next }).eq('id', id);
-    if (error) alert('Could not change status: ' + error.message);
+  async function update(kind, id, changes){
+    const { error } = await sb.from(CFG[kind].table).update(changes).eq('id', id);
+    if (error) alert('Could not save the change: ' + error.message);
     loadItems(kind);
   }
+
+  function toggleStatus(kind, id){
+    update(kind, id, { status: find(kind, id).status === 'published' ? 'draft' : 'published' });
+  }
+
+  function archiveItem(kind, id){
+    const date = dateAfterWeeks(parseInt($(kind + 'Weeks').value, 10) || 2);
+    if (!confirm('Archive "' + find(kind, id).title + '"? It moves to Leaving soon, with a delete date of ' + date + '.')) return;
+    update(kind, id, { status: 'archived', delete_on: date });
+  }
+
+  function restoreItem(kind, id){ update(kind, id, { status: 'published', delete_on: null }); }
 
   async function deleteItem(kind, id){
-    if (!confirm('Delete this for good? This cannot be undone.')) return;
-    const { error } = await sb.from(CFG[kind].table).delete().eq('id', id);
+    const c = CFG[kind];
+    const s = find(kind, id);
+    const extra = s.kind === 'series' ? ' Its episodes are deleted too.' : '';
+    if (!confirm('Delete "' + s.title + '" for good?' + extra + ' This cannot be undone.')) return;
+    const files = [s, ...cache[kind].filter(e => e.parent_id === id)].map(x => x[c.pathCol]).filter(Boolean);
+    const { error } = await sb.from(c.table).delete().eq('id', id);
     if (error) alert('Could not delete: ' + error.message);
+    else if (files.length) await sb.storage.from(c.bucket).remove(files);
     loadItems(kind);
   }
 
