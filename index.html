@@ -35,6 +35,27 @@
   .hide{display:none}
   .muted{color:#64748b;font-size:13px}
   .actions{white-space:nowrap}
+  /* Phones: each table row becomes a stacked card */
+  @media(max-width:600px){
+    main{padding:10px}
+    .card{padding:12px}
+    input,select{font-size:16px}
+    .btn{padding:9px 13px}
+    table,tbody{display:block}
+    thead{display:none}
+    tr{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:12px 0;border-bottom:1px solid #e2e8f0}
+    td{border:0;padding:0;min-width:0}
+    #storyRows td:nth-child(2),#reelsRows td:nth-child(2){flex:1 1 calc(100% - 34px);overflow-wrap:anywhere}
+    #storyRows td:nth-child(5)::after,#reelsRows td:nth-child(5)::after{content:" views"}
+    #storyRows td:last-child,#reelsRows td:last-child{flex-basis:100%}
+    #storyRows td[colspan],#reelsRows td[colspan]{flex-basis:auto}
+    #storiesLeaving td:first-child,#reelsLeaving td:first-child,#costRows td:first-child{flex-basis:100%;font-weight:600}
+    #storiesLeaving td:nth-child(2)::before,#reelsLeaving td:nth-child(2)::before{content:"Delete date: "}
+    #costRows td:nth-child(4):not(:empty)::before{content:"Paid "}
+    #costRows td:nth-child(5){flex-basis:100%}
+    #costRows td:nth-child(5)::before{content:"Payback: "}
+    #costRows td:last-child{flex-basis:100%}
+  }
 </style>
 </head>
 <body>
