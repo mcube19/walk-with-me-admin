@@ -48,6 +48,7 @@
     td{border:0;padding:0;min-width:0}
     #storyRows td:nth-child(2),#reelsRows td:nth-child(2){flex:1 1 calc(100% - 34px);overflow-wrap:anywhere}
     #storyRows td:nth-child(5)::after,#reelsRows td:nth-child(5)::after{content:" views"}
+    #storyRows td:nth-child(6):not(:last-child)::after{content:" opened with ad"}
     #storyRows td:last-child,#reelsRows td:last-child{flex-basis:100%}
     #storyRows td[colspan],#reelsRows td[colspan]{flex-basis:auto}
     #storiesLeaving td:first-child,#reelsLeaving td:first-child,#costRows td:first-child{flex-basis:100%;font-weight:600}
@@ -92,7 +93,7 @@
       </div>
       <div class="card">
         <h2>Kids Bible Stories</h2>
-        <table><thead><tr><th>No.</th><th>Title</th><th>Who can read</th><th>Status</th><th>Views</th><th></th></tr></thead><tbody id="storyRows"></tbody></table>
+        <table><thead><tr><th>No.</th><th>Title</th><th>Who can read</th><th>Status</th><th>Views</th><th>Opened with ad</th><th></th></tr></thead><tbody id="storyRows"></tbody></table>
         <p class="muted" id="storyEmpty"></p>
       </div>
       <div class="card">
@@ -234,7 +235,7 @@
     return `<tr><td>${no}</td>
       <td>${withCover(kind, s, name + (s.verse ? '<br><span class="muted">' + esc(s.verse) + '</span>' : ''))}</td>
       <td><span class="tag">${series ? 'Series' : esc(ACCESS[s.access] || s.access)}</span></td>
-      <td>${esc(cap(s.status))}</td><td>${views}</td>
+      <td>${esc(cap(s.status))}</td><td>${views}</td>${kind === 'stories' ? `<td>${s.ad_views || 0}</td>` : ''}
       <td>${button('Edit', 'editItem', kind, s.id)}
         ${button(s.status === 'published' ? 'Unpublish' : 'Publish', 'toggleStatus', kind, s.id)}
         ${s.status === 'published' ? button('Archive', 'archiveItem', kind, s.id) : ''}
