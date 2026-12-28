@@ -154,6 +154,17 @@
         <button class="btn ghost hide" id="reelsCancel" onclick="cancelEdit('reels')">Cancel edit</button>
         <div class="msg" id="reelsMsg"></div>
       </div>
+      <div class="card">
+        <h2>Gift codes</h2>
+        <p class="muted">Give these away to open reel episodes. Don't sell them.</p>
+        <table><thead><tr><th>Code</th><th>Episodes</th><th>People used</th><th>Last day</th><th></th></tr></thead><tbody id="codeRows"></tbody></table>
+        <label>Code (leave empty to make one)</label><input id="codeName">
+        <label>How many episodes each person gets</label><input id="codeEpisodes" type="number" min="1" max="100" value="1">
+        <label>How many people can use it (empty = no limit)</label><input id="codePeople" type="number" min="1">
+        <label>Last day it works (optional)</label><input id="codeExpires" type="date">
+        <button class="btn" onclick="saveCode()" style="margin-top:10px">Create code</button>
+        <div class="msg" id="codeMsg"></div>
+      </div>
     </section>
 
     <!-- COSTS -->
@@ -207,7 +218,7 @@
     if (!data.session) return;
     $('loginBox').classList.add('hide'); $('app').classList.remove('hide'); $('signout').classList.remove('hide');
     ['stories','reels'].forEach(k => { $(k + 'Weeks').value = localStorage.getItem(k + 'Weeks') || 2; });
-    loadItems('stories'); loadItems('reels'); loadCosts();
+    loadItems('stories'); loadItems('reels'); loadCodes(); loadCosts();
   }
 
   document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
@@ -459,6 +470,29 @@
       if (rest.length) await sb.storage.from(c.bucket).remove(rest);
     }
     loadItems(kind);
+  }
+
+  async function loadCodes(){
+    const { data, error } = await sb.from('reel_codes').select('*').order('created_at', { ascending: false });
+    if (error) { $('codeMsg').textContent = 'Could not load: ' + error.message; return; }
+    $('codeRows').innerHTML = data.map(c => `<tr><td>${esc(c.code)}</td><td>${c.episodes}</td><td>${c.used}${c.max_people ? ' of ' + c.max_people : ''}</td><td>${esc(c.expires_on || '')}</td><td><button class="btn ghost" data-code="${esc(c.code)}" onclick="deleteCode(this.dataset.code)">Delete</button></td></tr>`).join('');
+  }
+
+  async function saveCode(){
+    const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const made = Array.from(crypto.getRandomValues(new Uint8Array(8)), n => letters[n % 32]).join('');
+    const code = $('codeName').value.trim().toUpperCase() || made;
+    const { error } = await sb.from('reel_codes').insert({ code, episodes: parseInt($('codeEpisodes').value, 10) || 1,
+      max_people: parseInt($('codePeople').value, 10) || null, expires_on: $('codeExpires').value || null });
+    $('codeMsg').textContent = error ? 'Could not save: ' + error.message : 'Created: ' + code;
+    if (!error) { $('codeName').value = ''; loadCodes(); }
+  }
+
+  async function deleteCode(code){
+    if (!confirm('Delete code ' + code + '? People who already used it keep their episodes.')) return;
+    const { error } = await sb.from('reel_codes').delete().eq('code', code);
+    if (error) alert('Could not delete: ' + error.message);
+    loadCodes();
   }
 
   async function loadCosts(){
