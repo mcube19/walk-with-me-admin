@@ -124,7 +124,8 @@
     <section id="reels" class="hide">
       <div class="card">
         <h2>Reels</h2>
-        <table><thead><tr><th>No.</th><th>Title</th><th>Who can watch</th><th>Status</th><th>Views</th><th></th></tr></thead><tbody id="reelsRows"></tbody></table>
+        <p class="muted" id="graceAds"></p>
+        <table><thead><tr><th>No.</th><th>Title</th><th>Who can watch</th><th>Status</th><th>Views</th><th>Opened with ad</th><th></th></tr></thead><tbody id="reelsRows"></tbody></table>
         <p class="muted" id="reelsEmpty"></p>
       </div>
       <div class="card">
@@ -225,7 +226,7 @@
     if (!data.session) return;
     $('loginBox').classList.add('hide'); $('app').classList.remove('hide'); $('signout').classList.remove('hide');
     ['stories','reels'].forEach(k => { $(k + 'Weeks').value = localStorage.getItem(k + 'Weeks') || 2; });
-    ['stories','reels'].forEach(k => purgeExpired(k).finally(() => loadItems(k))); loadCodes(); loadCosts();
+    ['stories','reels'].forEach(k => purgeExpired(k).finally(() => loadItems(k))); loadCodes(); loadCosts(); loadAdCounts();
   }
 
   document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
@@ -255,7 +256,7 @@
     return `<tr><td>${no}</td>
       <td>${withCover(kind, s, name + (s.verse ? '<br><span class="muted">' + esc(s.verse) + '</span>' : ''))}</td>
       <td><span class="tag">${series ? 'Series' : esc(ACCESS[s.access] || s.access)}</span></td>
-      <td>${esc(cap(s.status))}</td><td>${views}</td>${kind === 'stories' ? `<td>${s.ad_views || 0}</td>` : ''}
+      <td>${esc(cap(s.status))}</td><td>${views}</td><td>${kind === 'stories' ? s.ad_views || 0 : reelAds(s)}</td>
       <td>${button('Edit', 'editItem', kind, s.id)}
         ${button(s.status === 'published' ? 'Unpublish' : 'Publish', 'toggleStatus', kind, s.id)}
         ${s.status === 'published' ? button('Archive', 'archiveItem', kind, s.id) : ''}
@@ -522,6 +523,21 @@
     const { error } = await sb.from('gift_codes').delete().eq('code', code);
     if (error) alert('Could not delete: ' + error.message);
     loadCodes();
+  }
+
+  // Ad totals come from the app database; they show a dash until it can give them.
+  let adCounts = null;
+  function reelAds(s){
+    if (!adCounts) return '—';
+    const ids = s.kind === 'series' ? cache.reels.filter(e => e.parent_id === s.id).map(e => e.id) : [s.id];
+    return ids.reduce((n, id) => n + (adCounts.reels[id] || 0), 0);
+  }
+  async function loadAdCounts(){
+    const { data, error } = await sb.rpc('ad_counts');
+    if (error) return;
+    adCounts = data;
+    $('graceAds').textContent = `Extra Grace conversations from ads: ${data.grace_total} (today: ${data.grace_today})`;
+    loadItems('reels');
   }
 
   async function loadCosts(){
