@@ -158,7 +158,8 @@
         <h2>Gift codes</h2>
         <p class="muted">Give these away to open reel episodes. Don't sell them.</p>
         <table><thead><tr><th>Code</th><th>Episodes</th><th>People used</th><th>Last day</th><th></th></tr></thead><tbody id="codeRows"></tbody></table>
-        <label>Code (leave empty to make one)</label><input id="codeName">
+        <label>Code (type your own, or generate one)</label><input id="codeName">
+        <button class="btn ghost" onclick="$('codeName').value = makeCode()">Generate code</button>
         <label>How many episodes each person gets</label><input id="codeEpisodes" type="number" min="1" max="100" value="1">
         <label>How many people can use it (empty = no limit)</label><input id="codePeople" type="number" min="1">
         <label>Last day it works (optional)</label><input id="codeExpires" type="date">
@@ -478,10 +479,14 @@
     $('codeRows').innerHTML = data.map(c => `<tr><td>${esc(c.code)}</td><td>${c.episodes}</td><td>${c.used}${c.max_people ? ' of ' + c.max_people : ''}</td><td>${esc(c.expires_on || '')}</td><td><button class="btn ghost" data-code="${esc(c.code)}" onclick="deleteCode(this.dataset.code)">Delete</button></td></tr>`).join('');
   }
 
-  async function saveCode(){
+  // No look-alike letters (no O/0 or I/1), so codes are easy to type.
+  function makeCode(){
     const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    const made = Array.from(crypto.getRandomValues(new Uint8Array(8)), n => letters[n % 32]).join('');
-    const code = $('codeName').value.trim().toUpperCase() || made;
+    return Array.from(crypto.getRandomValues(new Uint8Array(8)), n => letters[n % 32]).join('');
+  }
+
+  async function saveCode(){
+    const code = $('codeName').value.trim().toUpperCase() || makeCode();
     const { error } = await sb.from('reel_codes').insert({ code, episodes: parseInt($('codeEpisodes').value, 10) || 1,
       max_people: parseInt($('codePeople').value, 10) || null, expires_on: $('codeExpires').value || null });
     $('codeMsg').textContent = error ? 'Could not save: ' + error.message : 'Created: ' + code;
