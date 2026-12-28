@@ -86,6 +86,22 @@
     <!-- STORIES & REELS (same layout) -->
     <section id="stories">
       <div class="card">
+        <h2 id="storyFormTitle">Add a story</h2>
+        <label>Title</label><input id="storyTitle">
+        <div class="row">
+          <div><label>Who can read it</label><select id="storyAccess"><option value="free">Free</option><option value="journey">Journey Plan</option></select></div>
+          <div><label>Status</label><select id="storyStatus"><option value="draft">Draft (hidden)</option><option value="published">Published (shows in app)</option></select></div>
+        </div>
+        <label>Memory verse</label><input id="storyVerse" placeholder="Peace I leave with you. (John 14:27)">
+        <label>Story file (PDF from Canva)</label><input id="storyFile" type="file" accept="application/pdf">
+        <div class="muted" id="storyFileNote"></div>
+        <label>Banner picture (landscape 16:9, optional)</label><input id="storyBanner" type="file" accept="image/png,image/jpeg,image/webp">
+        <div class="muted" id="storyBannerNote">Without one, the app shows the book's cover.</div>
+        <button class="btn" onclick="saveItem('stories')" style="margin-top:10px">Save story</button>
+        <button class="btn ghost hide" id="storyCancel" onclick="cancelEdit('stories')">Cancel edit</button>
+        <div class="msg" id="storyMsg"></div>
+      </div>
+      <div class="card">
         <h2>Story of the Week (free for everyone)</h2>
         <p class="muted">The picked story shows at the top of Kids, and Free users can read it too.</p>
         <select id="weekPick"></select>
@@ -103,37 +119,9 @@
         <table><thead><tr><th>Title</th><th>Delete date</th><th></th></tr></thead><tbody id="storiesLeaving"></tbody></table>
         <p class="muted" id="storiesLeavingEmpty"></p>
       </div>
-      <div class="card">
-        <h2 id="storyFormTitle">Add a story</h2>
-        <label>Title</label><input id="storyTitle">
-        <div class="row">
-          <div><label>Who can read it</label><select id="storyAccess"><option value="free">Free</option><option value="journey">Journey Plan</option></select></div>
-          <div><label>Status</label><select id="storyStatus"><option value="draft">Draft (hidden)</option><option value="published">Published (shows in app)</option></select></div>
-        </div>
-        <label>Memory verse</label><input id="storyVerse" placeholder="Peace I leave with you. (John 14:27)">
-        <label>Story file (PDF from Canva)</label><input id="storyFile" type="file" accept="application/pdf">
-        <div class="muted" id="storyFileNote"></div>
-        <label>Banner picture (landscape 16:9, optional)</label><input id="storyBanner" type="file" accept="image/png,image/jpeg,image/webp">
-        <div class="muted" id="storyBannerNote">Without one, the app shows the book's cover.</div>
-        <button class="btn" onclick="saveItem('stories')" style="margin-top:10px">Save story</button>
-        <button class="btn ghost hide" id="storyCancel" onclick="cancelEdit('stories')">Cancel edit</button>
-        <div class="msg" id="storyMsg"></div>
-      </div>
     </section>
 
     <section id="reels" class="hide">
-      <div class="card">
-        <h2>Reels</h2>
-        <p class="muted" id="graceAds"></p>
-        <table><thead><tr><th>No.</th><th>Title</th><th>Who can watch</th><th>Status</th><th>Views</th><th>Opened with ad</th><th></th></tr></thead><tbody id="reelsRows"></tbody></table>
-        <p class="muted" id="reelsEmpty"></p>
-      </div>
-      <div class="card">
-        <h2>Leaving soon (archived)</h2>
-        <label>Delete archived reels after (weeks)</label><input id="reelsWeeks" type="number" min="1" value="2" style="width:120px" onchange="localStorage.setItem('reelsWeeks', this.value)">
-        <table><thead><tr><th>Title</th><th>Delete date</th><th></th></tr></thead><tbody id="reelsLeaving"></tbody></table>
-        <p class="muted" id="reelsLeavingEmpty"></p>
-      </div>
       <div class="card">
         <h2 id="reelsFormTitle">Add a reel</h2>
         <div id="reelsTypeBox">
@@ -156,6 +144,18 @@
         <button class="btn ghost hide" id="reelsCancel" onclick="cancelEdit('reels')">Cancel edit</button>
         <div class="msg" id="reelsMsg"></div>
       </div>
+      <div class="card">
+        <h2>Reels</h2>
+        <p class="muted" id="graceAds"></p>
+        <table><thead><tr><th>No.</th><th>Title</th><th>Who can watch</th><th>Status</th><th>Views</th><th>Opened with ad</th><th></th></tr></thead><tbody id="reelsRows"></tbody></table>
+        <p class="muted" id="reelsEmpty"></p>
+      </div>
+      <div class="card">
+        <h2>Leaving soon (archived)</h2>
+        <label>Delete archived reels after (weeks)</label><input id="reelsWeeks" type="number" min="1" value="2" style="width:120px" onchange="localStorage.setItem('reelsWeeks', this.value)">
+        <table><thead><tr><th>Title</th><th>Delete date</th><th></th></tr></thead><tbody id="reelsLeaving"></tbody></table>
+        <p class="muted" id="reelsLeavingEmpty"></p>
+      </div>
     </section>
 
     <!-- GIFT CODES -->
@@ -163,7 +163,6 @@
       <div class="card">
         <h2>Gift codes</h2>
         <p class="muted">Give these away to open reel episodes or Kids stories. Don't sell them.</p>
-        <table><thead><tr><th>Code</th><th>Opens</th><th>People used</th><th>Last day</th><th></th></tr></thead><tbody id="codeRows"></tbody></table>
         <label>What it opens</label><select id="codeKind"><option value="reels">Reel episodes</option><option value="stories">Kids stories</option></select>
         <label>Code (type your own, or generate one)</label><input id="codeName">
         <button class="btn ghost" onclick="$('codeName').value = makeCode()">Generate code</button>
@@ -172,15 +171,12 @@
         <label>Last day it works (optional)</label><input id="codeExpires" type="date">
         <button class="btn" onclick="saveCode()" style="margin-top:10px">Create code</button>
         <div class="msg" id="codeMsg"></div>
+        <table><thead><tr><th>Code</th><th>Opens</th><th>People used</th><th>Last day</th><th></th></tr></thead><tbody id="codeRows"></tbody></table>
       </div>
     </section>
 
     <!-- COSTS -->
     <section id="costs" class="hide">
-      <div class="card">
-        <h2>Costs</h2>
-        <table><thead><tr><th>Name</th><th>Amount</th><th>Type</th><th>Date paid</th><th>Needed per month (2-month payback)</th><th></th></tr></thead><tbody id="costRows"></tbody></table>
-      </div>
       <div class="card">
         <h2 id="costFormTitle">Add a cost</h2>
         <div class="row">
@@ -194,6 +190,10 @@
         <button class="btn" onclick="saveCost()" style="margin-top:10px">Save cost</button>
         <button class="btn ghost hide" id="costCancel" onclick="resetCostForm()">Cancel edit</button>
         <div class="msg" id="costMsg"></div>
+      </div>
+      <div class="card">
+        <h2>Costs</h2>
+        <table><thead><tr><th>Name</th><th>Amount</th><th>Type</th><th>Date paid</th><th>Needed per month (2-month payback)</th><th></th></tr></thead><tbody id="costRows"></tbody></table>
       </div>
     </section>
   </div>
