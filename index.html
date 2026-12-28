@@ -422,8 +422,9 @@
       path = newPath;
     }
     let banner = null;
-    const pic = $(kind === 'stories' ? 'storyBanner' : 'reelsBanner').files[0];
+    let pic = $(kind === 'stories' ? 'storyBanner' : 'reelsBanner').files[0];
     if (pic) {
+      pic = await shrinkPicture(pic);
       banner = Date.now() + '-banner-' + pic.name.replace(/[^a-zA-Z0-9._-]/g, '_');
       const up = await sb.storage.from(c.bucket).upload(banner, pic, { contentType: pic.type });
       if (up.error) return fail('Upload failed: ' + up.error.message);
@@ -538,6 +539,24 @@
     adCounts = data;
     $('graceAds').textContent = `Extra Grace conversations from ads: ${data.grace_total} (today: ${data.grace_today})`;
     loadItems('reels');
+  }
+
+  // Phones load banners quicker when they are small: at most 1280 wide, saved as JPG.
+  async function shrinkPicture(file){
+    try {
+      const img = await createImageBitmap(file);
+      const scale = Math.min(1, 1280 / img.width);
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      const g = canvas.getContext('2d');
+      g.fillStyle = '#fff';
+      g.fillRect(0, 0, canvas.width, canvas.height);
+      g.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise(done => canvas.toBlob(done, 'image/jpeg', 0.82));
+      if (!blob || blob.size >= file.size) return file;
+      return new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' });
+    } catch { return file; }
   }
 
   async function loadCosts(){
