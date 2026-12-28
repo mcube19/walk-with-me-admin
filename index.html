@@ -219,7 +219,7 @@
     if (!data.session) return;
     $('loginBox').classList.add('hide'); $('app').classList.remove('hide'); $('signout').classList.remove('hide');
     ['stories','reels'].forEach(k => { $(k + 'Weeks').value = localStorage.getItem(k + 'Weeks') || 2; });
-    loadItems('stories'); loadItems('reels'); loadCodes(); loadCosts();
+    ['stories','reels'].forEach(k => purgeExpired(k).finally(() => loadItems(k))); loadCodes(); loadCosts();
   }
 
   document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
@@ -453,6 +453,24 @@
     const date = dateAfterWeeks(parseInt($(kind + 'Weeks').value, 10) || 2);
     if (!confirm('Archive "' + find(kind, id).title + '"? It moves to Leaving soon, with a delete date of ' + date + '.')) return;
     update(kind, id, { status: 'archived', delete_on: date });
+  }
+
+  // Archived items past their delete date are removed for good, with their files. The app already
+  // hides them from that day, so doing it when the dashboard is opened is enough.
+  async function purgeExpired(kind){
+    const c = CFG[kind];
+    const today = new Date().toLocaleDateString('en-CA');
+    const { data, error } = await sb.from(c.table).select('*');
+    if (error) return;
+    const due = data.filter(s => s.status === 'archived' && s.delete_on && s.delete_on < today);
+    for (const s of due) {
+      const files = [s, ...data.filter(e => e.parent_id === s.id)].flatMap(x => [x[c.pathCol], x.banner_path]).filter(Boolean);
+      const res = await sb.from(c.table).delete().eq('id', s.id);
+      if (res.error) continue;
+      for (const key of files.filter(f => f.startsWith('reels/'))) await sb.functions.invoke('reel-video', { body: { action: 'delete', key } });
+      const rest = files.filter(f => !f.startsWith('reels/'));
+      if (rest.length) await sb.storage.from(c.bucket).remove(rest);
+    }
   }
 
   function restoreItem(kind, id){ update(kind, id, { status: 'published', delete_on: null }); }
