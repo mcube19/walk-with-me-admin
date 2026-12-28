@@ -142,7 +142,7 @@
         <label>Title</label><input id="reelsTitle">
         <div id="reelsEpisodeBox" class="hide"><label>Episode number</label><input id="reelsEpisode" type="number" min="1"></div>
         <div class="row">
-          <div id="reelsAccessBox"><label>Who can watch it</label><select id="reelsAccess"><option value="free_ad">Free (with a rewarded ad)</option><option value="journey_plus">Journey Plus</option></select></div>
+          <div id="reelsAccessBox"><label>Who can watch it</label><select id="reelsAccess"><option value="free_ad">Free (ad for free users; Journey: 5 a day without ads)</option><option value="journey_plus">Journey Plus</option></select></div>
           <div><label>Status</label><select id="reelsStatus"><option value="draft">Draft (hidden)</option><option value="published">Published (shows in app)</option></select></div>
         </div>
         <div id="reelsBannerBox"><label>Banner picture (optional, landscape)</label><input id="reelsBanner" type="file" accept="image/jpeg,image/png,image/webp">
@@ -205,7 +205,7 @@
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : '';
-  const ACCESS = {free:'Free', journey:'Journey Plan', free_ad:'Free (rewarded ad)', journey_plus:'Journey Plus'};
+  const ACCESS = {free:'Free', journey:'Journey Plan', free_ad:'Free (ad; Journey 5 a day ad-free)', journey_plus:'Journey Plus'};
   const CFG = {
     stories: { table:'stories', bucket:'story-files', pathCol:'pdf_path', rows:'storyRows', empty:'storyEmpty', title:'storyTitle', access:'storyAccess', status:'storyStatus', verse:'storyVerse', file:'storyFile', note:'storyFileNote', msg:'storyMsg', heading:'storyFormTitle', cancel:'storyCancel', noun:'story', accept:'application/pdf', ext:'.pdf', defAccess:'free' },
     reels:   { table:'reels', bucket:'story-files', pathCol:'video_path', rows:'reelsRows', empty:'reelsEmpty', title:'reelsTitle', access:'reelsAccess', status:'reelsStatus', verse:'reelsVerse', file:'reelsFile', note:'reelsFileNote', msg:'reelsMsg', heading:'reelsFormTitle', cancel:'reelsCancel', noun:'reel', accept:'video/mp4', ext:'.mp4', defAccess:'free_ad' }
