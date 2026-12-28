@@ -143,6 +143,8 @@
           <div id="reelsAccessBox"><label>Who can watch it</label><select id="reelsAccess"><option value="free_ad">Free (with a rewarded ad)</option><option value="journey_plus">Journey Plus</option></select></div>
           <div><label>Status</label><select id="reelsStatus"><option value="draft">Draft (hidden)</option><option value="published">Published (shows in app)</option></select></div>
         </div>
+        <div id="reelsBannerBox"><label>Banner picture (optional, landscape)</label><input id="reelsBanner" type="file" accept="image/jpeg,image/png,image/webp">
+          <div class="muted" id="reelsBannerNote"></div></div>
         <div id="reelsVideoBox">
           <label>Memory verse (optional)</label><input id="reelsVerse">
           <label>Video file (MP4)</label><input id="reelsFile" type="file" accept="video/mp4">
@@ -342,6 +344,7 @@
     $(c.status).value = s.status;
     $(c.verse).value = s.verse || '';
     $(c.note).textContent = s[c.pathCol] ? 'Current file: ' + s[c.pathCol] + ' (choose a new one only to replace it)' : 'No file yet';
+    if (kind === 'reels' && s.banner_path) $('reelsBannerNote').textContent = 'Has a banner picture (choose a new one only to replace it)';
     if (kind === 'stories' && s.banner_path) $('storyBannerNote').textContent = 'Has a banner picture (choose a new one only to replace it)';
     $(c.cancel).classList.remove('hide');
     showForm(kind);
@@ -364,9 +367,19 @@
     $(c.heading).textContent = 'Add a ' + c.noun;
     $(c.title).value = ''; $(c.verse).value = ''; $(c.file).value = ''; if (kind === 'stories') { $('storyBanner').value = ''; $('storyBannerNote').textContent = "Without one, the app shows the book's cover."; } $(c.note).textContent = '';
     $(c.access).value = c.defAccess; $(c.status).value = 'draft';
+    if (kind === 'reels') { $('reelsBanner').value = ''; $('reelsBannerNote').textContent = ''; }
     if (kind === 'reels') { parentSeries = null; $('reelsEpisode').value = ''; setReelMode('standalone'); }
     $(c.cancel).classList.add('hide');
     $(c.msg).textContent = '';
+  }
+
+  // Videos are too big for the database's storage, so they go to Cloudflare R2 through a one-time upload link.
+  async function uploadVideo(file){
+    const { data, error } = await sb.functions.invoke('reel-video', { body: { action: 'upload' } });
+    if (error || !data?.url) throw new Error('could not get an upload link');
+    const res = await fetch(data.url, { method: 'PUT', body: file, headers: { 'Content-Type': 'video/mp4' } });
+    if (!res.ok) throw new Error('storage answered ' + res.status);
+    return data.key;
   }
 
   async function saveItem(kind){
@@ -380,14 +393,17 @@
     msg.textContent = 'Saving...';
     let path = editing[kind] ? editing[kind][c.pathCol] : null;
     const file = isSeries ? null : $(c.file).files[0];
-    if (file) {
+    if (file && kind === 'reels') {
+      msg.textContent = 'Uploading the video... keep this page open.';
+      try { path = await uploadVideo(file); } catch (e) { return fail('Upload failed: ' + e.message); }
+    } else if (file) {
       const newPath = Date.now() + '-' + file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
       const up = await sb.storage.from(c.bucket).upload(newPath, file, { contentType: c.accept });
       if (up.error) return fail('Upload failed: ' + up.error.message);
       path = newPath;
     }
     let banner = null;
-    const pic = kind === 'stories' ? $('storyBanner').files[0] : null;
+    const pic = $(kind === 'stories' ? 'storyBanner' : 'reelsBanner').files[0];
     if (pic) {
       banner = Date.now() + '-banner-' + pic.name.replace(/[^a-zA-Z0-9._-]/g, '_');
       const up = await sb.storage.from(c.bucket).upload(banner, pic, { contentType: pic.type });
@@ -437,7 +453,11 @@
     const files = [s, ...cache[kind].filter(e => e.parent_id === id)].flatMap(x => [x[c.pathCol], x.banner_path]).filter(Boolean);
     const { error } = await sb.from(c.table).delete().eq('id', id);
     if (error) alert('Could not delete: ' + error.message);
-    else if (files.length) await sb.storage.from(c.bucket).remove(files);
+    else {
+      for (const key of files.filter(f => f.startsWith('reels/'))) await sb.functions.invoke('reel-video', { body: { action: 'delete', key } });
+      const rest = files.filter(f => !f.startsWith('reels/'));
+      if (rest.length) await sb.storage.from(c.bucket).remove(rest);
+    }
     loadItems(kind);
   }
 
