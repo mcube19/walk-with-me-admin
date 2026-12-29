@@ -1,4 +1,4 @@
--- Read banner slides from the dashboard. Run once in the Supabase SQL editor, after Megan OKs it. Not run yet.
+-- Read banner slides from the dashboard. Run in the Supabase SQL editor after app_art. Writes are admins only (public.is_admin()).
 create table if not exists public.app_slides (
   id bigint generated always as identity primary key,
   title text not null,
@@ -11,5 +11,7 @@ create table if not exists public.app_slides (
   created_at timestamptz not null default now()
 );
 alter table public.app_slides enable row level security;
+drop policy if exists "anyone can read slides" on public.app_slides;
 create policy "anyone can read slides" on public.app_slides for select using (true);
-create policy "signed-in admins manage slides" on public.app_slides for all to authenticated using (true) with check (true);
+drop policy if exists "admins manage slides" on public.app_slides;
+create policy "admins manage slides" on public.app_slides for all using (public.is_admin()) with check (public.is_admin());
