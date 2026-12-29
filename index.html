@@ -79,6 +79,7 @@
     <nav>
       <button class="on" data-tab="stories">Stories</button>
       <button data-tab="reels">Reels</button>
+      <button data-tab="review" id="navReview">Review</button>
       <button data-tab="codes">Gift codes</button>
       <button data-tab="costs">Costs</button>
       <button data-tab="art">Header art</button>
@@ -157,6 +158,14 @@
         <table><thead><tr><th>Title</th><th>Delete date</th><th></th></tr></thead><tbody id="reelsLeaving"></tbody></table>
         <p class="muted" id="reelsLeavingEmpty"></p>
       </div>
+    </section>
+
+    <!-- STORIES TO REVIEW (testimonies, status pending) -->
+    <section id="review" class="hide">
+      <h2>Stories to review</h2>
+      <p class="muted">Shared by people in the app. Nothing shows in the app until you approve it.</p>
+      <p id="reviewMsg" class="muted"></p>
+      <div id="reviewRows"></div>
     </section>
 
     <!-- GIFT CODES -->
@@ -258,12 +267,12 @@
     if (!data.session) return;
     $('loginBox').classList.add('hide'); $('app').classList.remove('hide'); $('signout').classList.remove('hide');
     ['stories','reels'].forEach(k => { $(k + 'Weeks').value = localStorage.getItem(k + 'Weeks') || 2; });
-    ['stories','reels'].forEach(k => purgeExpired(k).finally(() => loadItems(k))); loadCodes(); loadCosts(); loadAdCounts(); loadArt(); loadSlides();
+    ['stories','reels'].forEach(k => purgeExpired(k).finally(() => loadItems(k))); loadCodes(); loadCosts(); loadAdCounts(); loadArt(); loadSlides(); loadReview();
   }
 
   document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
     document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
-    ['stories','reels','codes','costs','art'].forEach(s => $(s).classList.toggle('hide', s !== b.dataset.tab));
+    ['stories','reels','review','codes','costs','art'].forEach(s => $(s).classList.toggle('hide', s !== b.dataset.tab));
   });
 
   let reelMode = 'standalone';
@@ -529,6 +538,19 @@
       if (rest.length) await sb.storage.from(c.bucket).remove(rest);
     }
     loadItems(kind);
+  }
+
+  async function loadReview(){
+    const { data, error } = await sb.from('testimonies').select('id,topic,before,helped,now,show_name,created_at').eq('status','pending').order('created_at', { ascending: false });
+    if (error) { $('reviewMsg').textContent = 'Could not load: ' + error.message; return; }
+    $('reviewRows').innerHTML = data.length ? data.map(t => `<div class="review-card" style="border:1px solid #ddd;border-radius:10px;padding:12px;margin:10px 0"><div><b>${esc(t.topic || 'No topic')}</b> · ${esc(t.show_name || 'Anonymous')} · ${new Date(t.created_at).toLocaleDateString()}</div><p>${esc(t.before)}</p>${t.helped ? `<p><b>What helped:</b> ${esc(t.helped)}</p>` : ''}${t.now ? `<p><b>Now:</b> ${esc(t.now)}</p>` : ''}<button class="btn" data-id="${esc(t.id)}" onclick="reviewStory(this.dataset.id,'approved')">Approve</button> <button class="btn ghost" data-id="${esc(t.id)}" onclick="reviewStory(this.dataset.id,'rejected')">Reject</button></div>`).join('') : '<p>No stories waiting for review.</p>';
+    $('navReview').textContent = data.length ? `Review (${data.length})` : 'Review';
+  }
+  async function reviewStory(id, status){
+    const { error } = await sb.from('testimonies').update({ status }).eq('id', id);
+    if (error) { $('reviewMsg').textContent = 'Could not save: ' + error.message; return; }
+    $('reviewMsg').textContent = '';
+    loadReview();
   }
 
   async function loadCodes(){
