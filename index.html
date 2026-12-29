@@ -180,8 +180,27 @@
     <section id="art" class="hide">
       <div class="card">
         <h2>Read banner slides</h2>
-        <p class="muted">1200 × 600 px picture for each slide. Keep the left side plain, because the words sit there. Slides without a picture keep their colour.</p>
-        <div id="artSlides"></div>
+        <p class="muted">Up to five slides are on at once. Pictures are 1200 × 600 px, with the left side plain. With none on, Read shows the plain greeting. Until you add one, the four built-in slides show.</p>
+        <div id="slideList"></div>
+        <button class="btn" onclick="showSlideForm()">Add slide</button>
+        <button class="btn ghost" onclick="resetSlides()">Reset to default</button>
+        <div id="slideForm" class="hide" style="margin-top:12px">
+          <label>Title</label><input id="slTitle">
+          <label>Short line</label><input id="slLine">
+          <label>Page (sets the colour and where a tap goes)</label>
+          <select id="slPage">
+            <option value="listen">Read: listen</option>
+            <option value="read">Read</option>
+            <option value="companion">Walk With Me (companion)</option>
+            <option value="stories">Stories</option>
+            <option value="reels">Reels</option>
+            <option value="journal">Journal</option>
+          </select>
+          <label>Picture (1200 × 600 px, optional)</label><input id="slFile" type="file" accept="image/png,image/jpeg">
+          <label><input type="checkbox" id="slOn" checked style="width:auto"> On</label>
+          <button class="btn" onclick="saveSlide()">Save slide</button>
+          <button class="btn ghost" onclick="hideSlideForm()">Cancel</button>
+        </div>
       </div>
       <div class="card">
         <h2>Page header icons</h2>
@@ -240,7 +259,7 @@
     if (!data.session) return;
     $('loginBox').classList.add('hide'); $('app').classList.remove('hide'); $('signout').classList.remove('hide');
     ['stories','reels'].forEach(k => { $(k + 'Weeks').value = localStorage.getItem(k + 'Weeks') || 2; });
-    ['stories','reels'].forEach(k => purgeExpired(k).finally(() => loadItems(k))); loadCodes(); loadCosts(); loadAdCounts(); loadArt();
+    ['stories','reels'].forEach(k => purgeExpired(k).finally(() => loadItems(k))); loadCodes(); loadCosts(); loadAdCounts(); loadArt(); loadSlides();
   }
 
   document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
@@ -558,7 +577,6 @@
   // Phones load banners quicker when they are small: at most 1280 wide, saved as JPG.
   // Header art: the Read banner slides and the page header icons. Stored in the 'app-art' bucket and the app_art table.
   const ART = {
-    slides: [['slide-listen', 'Listen'], ['slide-explain', 'Explain a verse'], ['slide-talk', 'Talk it through'], ['slide-journal', 'Keep your notes']],
     icons: [['icon-stories', 'Stories'], ['icon-companion', 'Walk With Me'], ['icon-reels', 'Reels'], ['icon-journal', 'Journal']],
   };
   const ART_SIZE = { slide: [1200, 600], icon: [600, 600] };
@@ -578,8 +596,7 @@
     </div>`;
   }
   function renderArt(){
-    $('artSlides').innerHTML = ART.slides.map(([k, l]) => artRow(k, l, window.artNow[k])).join('');
-    $('artIcons').innerHTML = ART.icons.map(([k, l]) => artRow(k, l, window.artNow[k])).join('');
+$('artIcons').innerHTML = ART.icons.map(([k, l]) => artRow(k, l, window.artNow[k])).join('');
   }
   async function uploadArt(key, file){
     if (!file) return;
@@ -599,6 +616,82 @@
     const { error } = await sb.from('app_art').delete().eq('key', key);
     $('artStatus').textContent = error ? 'Could not remove: ' + error.message : `${key} is back to the default.`;
     loadArt();
+  }
+
+  // Read banner slides: the dashboard's own list in app_slides. Empty list = the four built-in slides.
+  const SLIDE_TAG = { listen: 'New', read: 'Read', companion: 'Walk', stories: 'Stories', reels: 'Reels', journal: 'Journal' };
+  const SLIDE_DEFAULTS = [
+    { title: 'Listen to the Bible', line: 'Hear a chapter, a book or a passage read aloud.', page: 'listen' },
+    { title: 'Explain a verse', line: 'A short, simple explanation under any verse.', page: 'read' },
+    { title: 'Talk it through', line: 'Your companion points you to God’s Word.', page: 'companion' },
+    { title: 'Keep your notes', line: 'Save verses, notes and highlights in your Journal.', page: 'journal' },
+  ];
+  let slideRows = [];
+  const slideStatus = msg => { $('artStatus').textContent = msg; };
+  async function loadSlides(){
+    const { data, error } = await sb.from('app_slides').select('*').order('position');
+    if (error) { $('slideList').textContent = 'Could not load slides: ' + error.message; return []; }
+    slideRows = data || [];
+    renderSlides();
+    return slideRows;
+  }
+  function renderSlides(){
+    if (!slideRows.length) { $('slideList').innerHTML = '<p class="muted">Showing the four built-in slides.</p>'; return; }
+    $('slideList').innerHTML = slideRows.map(r => `<div class="row" style="align-items:center;gap:10px;margin:8px 0">
+      <div style="width:90px;height:45px;background:#f1f5f9;border-radius:6px;overflow:hidden;display:flex;align-items:center;justify-content:center">${r.image_url ? `<img src="${esc(r.image_url)}" style="width:100%;height:100%;object-fit:cover">` : '<span class="muted">no picture</span>'}</div>
+      <div style="flex:1"><b>${esc(r.title)}</b><br><span class="muted">${esc(r.line)} · ${esc(r.page)}</span></div>
+      <button class="btn ghost" onclick="toggleSlide(${r.id}, ${!r.active})">${r.active ? 'On · turn off' : 'Off · turn on'}</button>
+      <button class="btn ghost" onclick="removeSlide(${r.id})">Remove</button>
+    </div>`).join('');
+  }
+  function showSlideForm(){ $('slideForm').classList.remove('hide'); }
+  function hideSlideForm(){ $('slideForm').classList.add('hide'); }
+  const activeOthers = id => slideRows.filter(r => r.active && r.id !== id).length;
+  async function toggleSlide(id, on){
+    if (on && activeOthers(id) >= 5) return slideStatus('Five slides are on already. Turn one off first.');
+    const { error } = await sb.from('app_slides').update({ active: on }).eq('id', id);
+    slideStatus(error ? 'Could not change: ' + error.message : '');
+    loadSlides();
+  }
+  async function removeSlide(id){
+    const { error } = await sb.from('app_slides').delete().eq('id', id);
+    slideStatus(error ? 'Could not remove: ' + error.message : 'Slide removed.');
+    loadSlides();
+  }
+  async function resetSlides(){
+    if (!confirm('Remove all slides and go back to the four built-in slides?')) return;
+    const { error } = await sb.from('app_slides').delete().gt('id', 0);
+    slideStatus(error ? 'Could not reset: ' + error.message : 'Back to the four built-in slides.');
+    loadSlides();
+  }
+  async function saveSlide(){
+    const title = $('slTitle').value.trim(), line = $('slLine').value.trim(), page = $('slPage').value;
+    if (!title) return slideStatus('Give the slide a title.');
+    const on = $('slOn').checked;
+    const file = $('slFile').files[0];
+    let image_url = null;
+    if (file) {
+      const img = await createImageBitmap(file);
+      if (img.width !== 1200 || img.height !== 600) return slideStatus(`The picture must be exactly 1200 × 600 px (this one is ${img.width} × ${img.height}).`);
+      slideStatus('Uploading…');
+      const path = `slide-${Date.now()}.${file.type === 'image/jpeg' ? 'jpg' : 'png'}`;
+      const up = await sb.storage.from('app-art').upload(path, file, { contentType: file.type });
+      if (up.error) return slideStatus('Upload failed: ' + up.error.message);
+      image_url = sb.storage.from('app-art').getPublicUrl(path).data.publicUrl;
+    }
+    // The first slide added turns the four built-in slides into editable rows, so nothing is lost.
+    if (!slideRows.length) {
+      const seed = SLIDE_DEFAULTS.map((d, i) => ({ ...d, tag: SLIDE_TAG[d.page], active: true, position: i + 1 }));
+      const seeded = await sb.from('app_slides').insert(seed);
+      if (seeded.error) return slideStatus('Could not set up the slides: ' + seeded.error.message);
+      await loadSlides();
+    }
+    if (on && slideRows.filter(r => r.active).length >= 5) return slideStatus('Five slides are on already. Turn one off, or save this one off.');
+    const { error } = await sb.from('app_slides').insert({ title, line, page, tag: SLIDE_TAG[page], image_url, active: on, position: slideRows.length + 1 });
+    if (error) return slideStatus('Could not save: ' + error.message);
+    $('slTitle').value = ''; $('slLine').value = ''; $('slFile').value = ''; hideSlideForm();
+    slideStatus('Slide added.');
+    loadSlides();
   }
 
   async function shrinkPicture(file){
