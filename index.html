@@ -189,7 +189,6 @@
           <label>Short line</label><input id="slLine">
           <label>Page (sets the colour and where a tap goes)</label>
           <select id="slPage">
-            <option value="listen">Read: listen</option>
             <option value="read">Read</option>
             <option value="companion">Walk With Me (companion)</option>
             <option value="stories">Stories</option>
@@ -619,9 +618,8 @@ $('artIcons').innerHTML = ART.icons.map(([k, l]) => artRow(k, l, window.artNow[k
   }
 
   // Read banner slides: the dashboard's own list in app_slides. Empty list = the four built-in slides.
-  const SLIDE_TAG = { listen: 'New', read: 'Read', companion: 'Walk', stories: 'Stories', reels: 'Reels', journal: 'Journal' };
+  const SLIDE_TAG = { read: 'Read', companion: 'Walk', stories: 'Stories', reels: 'Reels', journal: 'Journal' };
   const SLIDE_DEFAULTS = [
-    { title: 'Listen to the Bible', line: 'Hear a chapter, a book or a passage read aloud.', page: 'listen' },
     { title: 'Explain a verse', line: 'A short, simple explanation under any verse.', page: 'read' },
     { title: 'Talk it through', line: 'Your companion points you to God’s Word.', page: 'companion' },
     { title: 'Keep your notes', line: 'Save verses, notes and highlights in your Journal.', page: 'journal' },
