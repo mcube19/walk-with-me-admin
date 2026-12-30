@@ -214,6 +214,9 @@
         <h2>Page header icons</h2>
         <p class="muted">600 × 600 px, transparent PNG with white artwork. Pages without one keep the default icon.</p>
         <div id="artIcons"></div>
+        <h2>Audio Cover</h2>
+        <p class="muted">The picture on the lock screen while the Bible plays. 600 × 600 px. Keep the bottom third plain, because the chapter name sits there. Without one, the app shows your logo.</p>
+        <div id="artCover"></div>
       </div>
       <div id="artStatus" class="muted"></div>
     </section>
@@ -618,6 +621,7 @@
   }
   function renderArt(){
 $('artIcons').innerHTML = ART.icons.map(([k, l]) => artRow(k, l, window.artNow[k])).join('');
+$('artCover').innerHTML = artRow('audio-cover', 'Audio Cover', window.artNow['audio-cover']);
   }
   async function uploadArt(key, file){
     if (!file) return;
