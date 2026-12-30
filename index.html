@@ -206,7 +206,7 @@
           </select>
           <label>Picture (1200 × 600 px, optional)</label><input id="slFile" type="file" accept="image/png,image/jpeg">
           <label><input type="checkbox" id="slOn" checked style="width:auto"> On</label>
-          <button class="btn" onclick="saveSlide()">Save slide</button>
+          <button class="btn" id="slSave" onclick="saveSlide()">Save slide</button>
           <button class="btn ghost" onclick="hideSlideForm()">Cancel</button>
         </div>
       </div>
@@ -660,12 +660,26 @@ $('artIcons').innerHTML = ART.icons.map(([k, l]) => artRow(k, l, window.artNow[k
     $('slideList').innerHTML = slideRows.map(r => `<div class="row" style="align-items:center;gap:10px;margin:8px 0">
       <div style="width:90px;height:45px;background:#f1f5f9;border-radius:6px;overflow:hidden;display:flex;align-items:center;justify-content:center">${r.image_url ? `<img src="${esc(r.image_url)}" style="width:100%;height:100%;object-fit:cover">` : '<span class="muted">no picture</span>'}</div>
       <div style="flex:1"><b>${esc(r.title)}</b><br><span class="muted">${esc(r.line)} · ${esc(r.page)}</span></div>
+      <button class="btn ghost" onclick="editSlide(${r.id})">Edit</button>
       <button class="btn ghost" onclick="toggleSlide(${r.id}, ${!r.active})">${r.active ? 'On · turn off' : 'Off · turn on'}</button>
       <button class="btn ghost" onclick="removeSlide(${r.id})">Remove</button>
     </div>`).join('');
   }
-  function showSlideForm(){ $('slideForm').classList.remove('hide'); }
-  function hideSlideForm(){ $('slideForm').classList.add('hide'); }
+  let editingSlideId = null;
+  function showSlideForm(){
+    editingSlideId = null; $('slSave').textContent = 'Save slide';
+    $('slTitle').value = ''; $('slLine').value = ''; $('slFile').value = ''; $('slOn').checked = true;
+    $('slideForm').classList.remove('hide');
+  }
+  function hideSlideForm(){ editingSlideId = null; $('slSave').textContent = 'Save slide'; $('slideForm').classList.add('hide'); }
+  function editSlide(id){
+    const r = slideRows.find(x => x.id === id); if (!r) return;
+    editingSlideId = id;
+    $('slTitle').value = r.title || ''; $('slLine').value = r.line || ''; $('slPage').value = r.page; $('slFile').value = ''; $('slOn').checked = !!r.active;
+    $('slSave').textContent = 'Save changes';
+    $('slideForm').classList.remove('hide');
+    $('slTitle').scrollIntoView({ block: 'center' });
+  }
   const activeOthers = id => slideRows.filter(r => r.active && r.id !== id).length;
   async function toggleSlide(id, on){
     if (on && activeOthers(id) >= 5) return slideStatus('Five slides are on already. Turn one off first.');
@@ -705,6 +719,16 @@ $('artIcons').innerHTML = ART.icons.map(([k, l]) => artRow(k, l, window.artNow[k
       const seeded = await sb.from('app_slides').insert(seed);
       if (seeded.error) return slideStatus('Could not set up the slides: ' + seeded.error.message);
       await loadSlides();
+    }
+    if (editingSlideId !== null) {
+      if (on && activeOthers(editingSlideId) >= 5) return slideStatus('Five slides are on already. Turn one off first.');
+      const change = { title, line, page, tag: SLIDE_TAG[page], active: on };
+      if (image_url) change.image_url = image_url;
+      const { error } = await sb.from('app_slides').update(change).eq('id', editingSlideId);
+      if (error) return slideStatus('Could not save: ' + error.message);
+      hideSlideForm();
+      slideStatus('Slide saved.');
+      return loadSlides();
     }
     if (on && slideRows.filter(r => r.active).length >= 5) return slideStatus('Five slides are on already. Turn one off, or save this one off.');
     const { error } = await sb.from('app_slides').insert({ title, line, page, tag: SLIDE_TAG[page], image_url, active: on, position: slideRows.length + 1 });
